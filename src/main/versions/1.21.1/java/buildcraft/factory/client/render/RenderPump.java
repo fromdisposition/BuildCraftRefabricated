@@ -7,27 +7,20 @@
 package buildcraft.factory.client.render;
 
 import buildcraft.factory.tile.TilePump;
-import buildcraft.lib.client.render.BCLibRenderTypes;
-import buildcraft.lib.client.render.tile.LedRenderUtil;
-import buildcraft.lib.client.render.tile.RenderPartCube;
+import buildcraft.lib.client.render.GeometrySink;
 import buildcraft.lib.misc.SpriteUtil;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.PoseStack.Pose;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 
 public class RenderPump implements BlockEntityRenderer<TilePump> {
-   private static final Identifier BLOCKS_ATLAS_TEXTURE = Identifier.withDefaultNamespace("textures/atlas/blocks.png");
    private static final Identifier SHAFT_TEXTURE = Identifier.fromNamespaceAndPath("buildcraftfactory", "block/pump/tube");
-   private static final RenderPartCube[] LED_POWER = new RenderPartCube[4];
-   private static final RenderPartCube[] LED_STATUS = new RenderPartCube[4];
    private final TextureAtlasSprite shaftSprite;
+   private final PumpRenderState state = new PumpRenderState();
 
    public RenderPump(BlockEntityRendererProvider.Context context) {
       this.shaftSprite = SpriteUtil.getSprite(SHAFT_TEXTURE);
@@ -35,27 +28,8 @@ public class RenderPump implements BlockEntityRenderer<TilePump> {
 
    @Override
    public void render(TilePump tile, float partialTick, PoseStack poseStack, MultiBufferSource buffers, int light, int overlay) {
-      poseStack.pushPose();
-      float percentFilled = tile.getPercentFilledForRender();
-      int powerColour = LedRenderUtil.energyColour(percentFilled);
-      boolean working = tile.hasWork();
-      int statusColour = LedRenderUtil.stateColour(working, !tile.isComplete() && !working);
-
-      VertexConsumer led = buffers.getBuffer(BCLibRenderTypes.led());
-      Pose pose = poseStack.last();
-      for (int i = 0; i < 4; i++) {
-         Direction skipFace = Direction.from2DDataValue(i).getOpposite();
-         LedRenderUtil.render(LED_POWER[i], pose, led, skipFace, powerColour);
-         LedRenderUtil.render(LED_STATUS[i], pose, led, skipFace, statusColour);
-      }
-
-      double shaftLength = tile.getLength(partialTick);
-      if (shaftLength > 0.0) {
-         VertexConsumer shaft = buffers.getBuffer(BCLibRenderTypes.entityTranslucent(BLOCKS_ATLAS_TEXTURE));
-         MinerShaftBer.renderShaft(poseStack.last(), shaft, tile.getBlockPos(), this.shaftSprite, (float) shaftLength);
-      }
-
-      poseStack.popPose();
+      FactoryRenderGeometry.extractPump(tile, this.state, partialTick);
+      FactoryRenderGeometry.renderPump(this.state, tile.getBlockPos(), this.shaftSprite, poseStack, GeometrySink.of(buffers));
    }
 
    @Override
@@ -71,15 +45,5 @@ public class RenderPump implements BlockEntityRenderer<TilePump> {
    @Override
    public boolean shouldRender(TilePump blockEntity, Vec3 cameraPosition) {
       return MinerShaftBer.shouldRender(blockEntity, cameraPosition);
-   }
-
-   static {
-      for (int i = 0; i < 4; i++) {
-         Direction face = Direction.from2DDataValue(i);
-         LED_POWER[i] = new RenderPartCube();
-         LED_STATUS[i] = new RenderPartCube();
-         LedRenderUtil.setFacePosition(LED_POWER[i], face, 0.025, 0.09375, 0.84375);
-         LedRenderUtil.setFacePosition(LED_STATUS[i], face, 0.025, 0.21875, 0.84375);
-      }
    }
 }

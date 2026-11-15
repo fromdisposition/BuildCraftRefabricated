@@ -18,6 +18,7 @@ import buildcraft.builders.BCBuildersConfig;
 import buildcraft.builders.BCBuildersEntities;
 import buildcraft.builders.BCBuildersEventDist;
 import buildcraft.builders.entity.EntityQuarryRig;
+import buildcraft.builders.snapshot.Snapshot;
 import buildcraft.core.BCCoreConfig;
 import buildcraft.core.marker.VolumeCache;
 import buildcraft.core.marker.VolumeConnection;
@@ -65,12 +66,8 @@ import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
-import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ExperienceOrb;
@@ -86,6 +83,7 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import buildcraft.lib.nbt.BcValueIn;
 import buildcraft.lib.nbt.BcValueOut;
+import buildcraft.lib.nbt.BcBoxNbt;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -342,7 +340,7 @@ public class TileQuarry extends BcBlockEntity implements IDebuggable, IHasWork, 
       }
 
       Fluid fluid = getStandaloneFluid(state);
-      return fluid != null ? false : !(this.level instanceof ServerLevel serverLevel && !BlockUtil.canMachineBreak(serverLevel, blockPos, this.getOwner()));
+      return fluid != null ? false : !(this.level instanceof ServerLevel serverLevel && !BlockUtil.canMachineBreakCached(serverLevel, blockPos, this.getOwner()));
    }
 
    private boolean canMoveThrough(BlockPos blockPos) {
@@ -909,25 +907,9 @@ public class TileQuarry extends BcBlockEntity implements IDebuggable, IHasWork, 
    @Override
    protected void writeData(BcValueOut output) {
       super.writeData(output);
-      output.putBoolean("box_init", this.miningBox.isInitialized());
-      if (this.miningBox.isInitialized()) {
-         output.putInt("box_minX", this.miningBox.min().getX());
-         output.putInt("box_minY", this.miningBox.min().getY());
-         output.putInt("box_minZ", this.miningBox.min().getZ());
-         output.putInt("box_maxX", this.miningBox.max().getX());
-         output.putInt("box_maxY", this.miningBox.max().getY());
-         output.putInt("box_maxZ", this.miningBox.max().getZ());
-      }
+      BcBoxNbt.write(output, this.miningBox, "box_init", "box_");
 
-      output.putBoolean("frame_init", this.frameBox.isInitialized());
-      if (this.frameBox.isInitialized()) {
-         output.putInt("frame_minX", this.frameBox.min().getX());
-         output.putInt("frame_minY", this.frameBox.min().getY());
-         output.putInt("frame_minZ", this.frameBox.min().getZ());
-         output.putInt("frame_maxX", this.frameBox.max().getX());
-         output.putInt("frame_maxY", this.frameBox.max().getY());
-         output.putInt("frame_maxZ", this.frameBox.max().getZ());
-      }
+      BcBoxNbt.write(output, this.frameBox, "frame_init", "frame_");
 
       if (this.boxIterator != null) {
          output.putBoolean("hasBoxIterator", true);
@@ -984,29 +966,11 @@ public class TileQuarry extends BcBlockEntity implements IDebuggable, IHasWork, 
    }
 
    @Override
-   public CompoundTag getUpdateTag(Provider registries) {
-      return this.saveCustomOnly(registries);
-   }
-
-   @Override
-   public Packet<ClientGamePacketListener> getUpdatePacket() {
-      return ClientboundBlockEntityDataPacket.create(this);
-   }
-
-   @Override
    public void readData(BcValueIn input) {
       super.readData(input);
-      if (input.getBooleanOr("box_init", false)) {
-         this.miningBox.reset();
-         this.miningBox.setMin(new BlockPos(input.getIntOr("box_minX", 0), input.getIntOr("box_minY", 0), input.getIntOr("box_minZ", 0)));
-         this.miningBox.setMax(new BlockPos(input.getIntOr("box_maxX", 0), input.getIntOr("box_maxY", 0), input.getIntOr("box_maxZ", 0)));
-      }
+      BcBoxNbt.read(input, this.miningBox, "box_init", "box_");
 
-      if (input.getBooleanOr("frame_init", false)) {
-         this.frameBox.reset();
-         this.frameBox.setMin(new BlockPos(input.getIntOr("frame_minX", 0), input.getIntOr("frame_minY", 0), input.getIntOr("frame_minZ", 0)));
-         this.frameBox.setMax(new BlockPos(input.getIntOr("frame_maxX", 0), input.getIntOr("frame_maxY", 0), input.getIntOr("frame_maxZ", 0)));
-      }
+      BcBoxNbt.read(input, this.frameBox, "frame_init", "frame_");
 
       this.boxIterator = null;
       if (input.getBooleanOr("hasBoxIterator", false)) {
@@ -1048,7 +1012,7 @@ public class TileQuarry extends BcBlockEntity implements IDebuggable, IHasWork, 
       }
 
       boolean isValid = false;
-      if (this.frameBox.isInitialized() && this.miningBox.isInitialized()) {
+      if (this.frameBox.isInitialized() && this.miningBox.isInitialized() && Snapshot.isValidSize(this.frameBox.size())) {
          isValid = true;
          Direction validFace = null;
 

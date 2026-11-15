@@ -7,7 +7,6 @@
 package buildcraft.lib.client.sprite;
 
 import buildcraft.api.core.render.ISprite;
-import buildcraft.lib.gui.GuiIcon;
 import net.minecraft.resources.Identifier;
 
 public class SpriteRaw implements ISprite {
@@ -34,11 +33,6 @@ public class SpriteRaw implements ISprite {
       this.width = width;
       this.height = height;
       this.texSize = 256;
-   }
-
-   @Override
-   public void bindTexture() {
-      GuiIcon.setLastBoundLocation(this.location, this.texSize);
    }
 
    @Override

@@ -11,10 +11,10 @@ import buildcraft.api.transport.pipe.PipeDefinition;
 import buildcraft.lib.client.model.ModelCache;
 import buildcraft.lib.client.model.ModelUtil;
 import buildcraft.lib.client.model.MutableQuad;
+import buildcraft.lib.fabric.mixin.client.ItemModelWrapperAccessor;
 import buildcraft.lib.misc.ColourUtil;
 import buildcraft.lib.misc.SpriteUtil;
 import buildcraft.transport.BCTransportItems;
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -42,8 +42,6 @@ import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 
 public class PipeItemModel implements ItemModel {
-   private static final Field PROPERTIES_FIELD;
-   private static final Field EXTENTS_FIELD;
    // Keyed by sprite instance, so a resource reload is a natural cache miss and stale geometry cannot survive it.
    private static final ModelCache<TextureAtlasSprite> OVERLAY_CACHE = new ModelCache<>(PipeItemModel::generateOverlayQuads);
    private final ItemModel vanillaDelegate;
@@ -55,29 +53,25 @@ public class PipeItemModel implements ItemModel {
    /*private final @Nullable Supplier<Vector3f[]> extents;
    *///?}
 
-   @SuppressWarnings("unchecked")
    public PipeItemModel(ItemModel vanillaDelegate, PipeDefinition definition) {
       this.vanillaDelegate = vanillaDelegate;
       this.definition = definition;
       //? if >= 26.1 {
-      if (vanillaDelegate instanceof CuboidItemModelWrapper wrapper) {
+      if (vanillaDelegate instanceof CuboidItemModelWrapper) {
       //?} else {
-      /*if (vanillaDelegate instanceof BlockModelWrapper wrapper) {
+      /*if (vanillaDelegate instanceof BlockModelWrapper) {
       *///?}
-         try {
-            this.renderProperties = (ModelRenderProperties)PROPERTIES_FIELD.get(wrapper);
-            //? if >= 1.21.11 {
-            this.extents = (Supplier<Vector3fc[]>)EXTENTS_FIELD.get(wrapper);
-            //?} else {
-            /*this.extents = (Supplier<Vector3f[]>)EXTENTS_FIELD.get(wrapper);
-            *///?}
-         } catch (IllegalAccessException e) {
-            throw new RuntimeException("Failed to read CuboidItemModelWrapper bake data", e);
-         }
+         ItemModelWrapperAccessor wrapper = (ItemModelWrapperAccessor)vanillaDelegate;
+         this.renderProperties = wrapper.buildcraft$getProperties();
+         this.extents = wrapper.buildcraft$getExtents();
       } else {
          this.renderProperties = null;
          this.extents = null;
       }
+   }
+
+   public static void clearCaches() {
+      OVERLAY_CACHE.clear();
    }
 
    @Override
@@ -169,31 +163,5 @@ public class PipeItemModel implements ItemModel {
          quad.setTint(0);
          quads.add(quad.toBakedTranslucent());
       }
-   }
-
-   static {
-      try {
-         //? if >= 26.1 {
-         Class<?> wrapperClass = CuboidItemModelWrapper.class;
-         //?} else {
-         /*Class<?> wrapperClass = BlockModelWrapper.class;
-         *///?}
-         // Lookup by type, not name: production runtimes are intermediary-mapped and lack the Mojang field name.
-         PROPERTIES_FIELD = findFieldByType(wrapperClass, ModelRenderProperties.class);
-         EXTENTS_FIELD = findFieldByType(wrapperClass, Supplier.class);
-         PROPERTIES_FIELD.setAccessible(true);
-         EXTENTS_FIELD.setAccessible(true);
-      } catch (NoSuchFieldException e) {
-         throw new RuntimeException("Failed to access pipe item model bake data", e);
-      }
-   }
-
-   private static Field findFieldByType(Class<?> owner, Class<?> type) throws NoSuchFieldException {
-      for (Field field : owner.getDeclaredFields()) {
-         if (field.getType() == type) {
-            return field;
-         }
-      }
-      throw new NoSuchFieldException("No field of type " + type.getName() + " in " + owner.getName());
    }
 }

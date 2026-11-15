@@ -1,8 +1,6 @@
 package buildcraft.lib.fabric;
 
 import com.mojang.serialization.DynamicOps;
-import java.util.IdentityHashMap;
-import java.util.Map;
 import java.util.Optional;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
@@ -14,8 +12,8 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -24,8 +22,8 @@ import net.minecraft.world.level.material.Fluids;
 import org.jspecify.annotations.Nullable;
 
 public final class BcRegistryUtil {
-   private static final Map<Fluid, Item> FLUID_BUCKET_CACHE = new IdentityHashMap<>();
-   private static final Identifier UNKNOWN_BIOME = Identifier.parse("minecraft:plains");
+   @Nullable
+   private static volatile MinecraftServer server;
 
    private BcRegistryUtil() {
    }
@@ -69,14 +67,6 @@ public final class BcRegistryUtil {
       *///?}
    }
 
-   public static Fluid bucketFluid(BucketItem bucket) {
-      //? if >= 1.21.10 {
-      return bucket.getContent();
-      //?} else {
-      /*return ((buildcraft.lib.fabric.mixin.BucketItemAccessor) (Object) bucket).buildcraft$getContent();
-      *///?}
-   }
-
    public static Holder<Fluid> fluidHolder(Fluid fluid) {
       return BuiltInRegistries.FLUID.wrapAsHolder(fluid);
    }
@@ -90,7 +80,7 @@ public final class BcRegistryUtil {
    }
 
    public static boolean isEmptyFluid(Holder<Fluid> holder) {
-      return (holder.value()).isSame(Fluids.EMPTY);
+      return buildcraft.lib.fluid.FluidCompat.same((holder.value()), Fluids.EMPTY);
    }
 
    public static boolean isChunkLoaded(Level level, BlockPos pos) {
@@ -101,13 +91,26 @@ public final class BcRegistryUtil {
       return level.getChunkSource().hasChunk(chunkX, chunkZ);
    }
 
+   public static void setServer(@Nullable MinecraftServer current) {
+      server = current;
+   }
+
    public static DynamicOps<Tag> registryAwareOps() {
-      // The client-level lookup lives in a client-only class: naming a client type here would crash the dedicated server's verifier.
-      Provider client = null;
-      if (FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT) {
-         client = buildcraft.lib.fabric.client.BcClientRegistryAccess.levelRegistryAccess();
+      MinecraftServer current = server;
+      boolean client = FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT;
+      Provider registries = null;
+      if (current != null && (!client || current.isSameThread())) {
+         registries = current.registryAccess();
+      } else if (client) {
+         // The client-level lookup lives in a client-only class: naming a client type here would crash the dedicated server's verifier.
+         registries = buildcraft.lib.fabric.client.BcClientRegistryAccess.levelRegistryAccess();
       }
-      return (client != null ? RegistryOps.create(NbtOps.INSTANCE, client) : NbtOps.INSTANCE);
+
+      if (registries == null && current != null) {
+         registries = current.registryAccess();
+      }
+
+      return registries != null ? RegistryOps.create(NbtOps.INSTANCE, registries) : NbtOps.INSTANCE;
    }
 
    public static DynamicOps<Tag> registryAwareOps(Level level) {

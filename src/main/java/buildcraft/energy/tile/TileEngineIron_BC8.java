@@ -53,9 +53,9 @@ public class TileEngineIron_BC8 extends TileEngineBase_BC8 implements MenuProvid
    public static final int MAX_COOLANT_PER_TICK = 40;
    public static final double HEAT_PER_MJ = 0.0023;
    public static final double IDEAL_HEAT = 204.0;
-   public final SingleFluidTank tankFuel = new SingleFluidTank(MAX_FLUID, SingleFluidTank.TankAccess.filteredInput(this::isValidFuel));
-   public final SingleFluidTank tankCoolant = new SingleFluidTank(MAX_FLUID, SingleFluidTank.TankAccess.filteredInput(this::isValidCoolant));
-   public final SingleFluidTank tankResidue = new SingleFluidTank(MAX_FLUID, SingleFluidTank.TankAccess.MACHINE_OUTPUT);
+   public final SingleFluidTank tankFuel = new SingleFluidTank(MAX_FLUID, SingleFluidTank.TankAccess.filteredInput(this::isValidFuel), this::setChanged);
+   public final SingleFluidTank tankCoolant = new SingleFluidTank(MAX_FLUID, SingleFluidTank.TankAccess.filteredInput(this::isValidCoolant), this::setChanged);
+   public final SingleFluidTank tankResidue = new SingleFluidTank(MAX_FLUID, SingleFluidTank.TankAccess.MACHINE_OUTPUT, this::setChanged);
    private int penaltyCooling = 0;
    private boolean lastPowered = false;
    private double burnTime;
@@ -118,7 +118,7 @@ public class TileEngineIron_BC8 extends TileEngineBase_BC8 implements MenuProvid
    protected void burn() {
       if (this.getPowerStage() != EnumPowerStage.OVERHEAT) {
          FluidStack fuel = this.tankFuel.getFluidStack();
-         if (this.currentFuel == null || !this.currentFuel.fluid().isSame(fuel.getFluid())) {
+         if (this.currentFuel == null || !buildcraft.lib.fluid.FluidCompat.same(this.currentFuel.fluid(), fuel.getFluid())) {
             this.currentFuel = findFuel(fuel.getFluid());
          }
 
@@ -260,7 +260,7 @@ public class TileEngineIron_BC8 extends TileEngineBase_BC8 implements MenuProvid
                   tx.close();
                }
 
-               if (!coolRes.isEmpty() && !coolRes.getFluid().isSame(Fluids.WATER) && this.getOwner() != null && this.level != null) {
+               if (!coolRes.isEmpty() && !buildcraft.lib.fluid.FluidCompat.same(coolRes.getFluid(), Fluids.WATER) && this.getOwner() != null && this.level != null) {
                   AdvancementUtil.unlockAdvancement(BcAuth.id(this.getOwner()), this.level, ADVANCEMENT_ICE_COOL);
                }
             }
@@ -363,7 +363,7 @@ public class TileEngineIron_BC8 extends TileEngineBase_BC8 implements MenuProvid
 
       return FUEL_CACHE.computeIfAbsent(fluid, f -> {
          for (RecipeHolder<?> h : bcAllRecipes(sl)) {
-            if (h.value() instanceof CombustionFuelRecipe r && r.fluid().isSame(f)) {
+            if (h.value() instanceof CombustionFuelRecipe r && buildcraft.lib.fluid.FluidCompat.same(r.fluid(), f)) {
                return java.util.Optional.of(r);
             }
          }

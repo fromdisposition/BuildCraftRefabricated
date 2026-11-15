@@ -66,6 +66,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import buildcraft.lib.nbt.BcValueIn;
 import buildcraft.lib.nbt.BcValueOut;
+import buildcraft.lib.nbt.BcBoxNbt;
 import net.minecraft.world.phys.AABB;
 
 public class TileArchitectTable extends BcBlockEntity implements IDebuggable, MenuProvider, BlockEntityExtendedMenu {
@@ -125,7 +126,7 @@ public class TileArchitectTable extends BcBlockEntity implements IDebuggable, Me
          WorldSavedDataVolumeBoxes volumeBoxes = WorldSavedDataVolumeBoxes.get(this.level);
          VolumeBox volumeBox = volumeBoxes.getVolumeBoxAt(offsetPos);
          BlockEntity tile = this.level.getBlockEntity(offsetPos);
-         if (volumeBox != null) {
+         if (volumeBox != null && isScannable(volumeBox.box.min(), volumeBox.box.max())) {
             this.box.reset();
             this.box.setMin(volumeBox.box.min());
             this.box.setMax(volumeBox.box.max());
@@ -140,7 +141,7 @@ public class TileArchitectTable extends BcBlockEntity implements IDebuggable, Me
                   )
                );
             volumeBoxes.markDirtyAndBroadcast();
-         } else if (tile instanceof IAreaProvider provider) {
+         } else if (tile instanceof IAreaProvider provider && isScannable(provider.min(), provider.max())) {
             this.box.reset();
             this.box.setMin(provider.min());
             this.box.setMax(provider.max());
@@ -157,6 +158,10 @@ public class TileArchitectTable extends BcBlockEntity implements IDebuggable, Me
             this.level.sendBlockUpdated(this.worldPosition, this.getBlockState(), this.getBlockState(), 3);
          }
       }
+   }
+
+   private static boolean isScannable(BlockPos min, BlockPos max) {
+      return Snapshot.isValidSize(max.subtract(min).offset(1, 1, 1));
    }
 
    public void tick() {
@@ -399,19 +404,7 @@ public class TileArchitectTable extends BcBlockEntity implements IDebuggable, Me
    @Override
    protected void writeData(BcValueOut output) {
       super.writeData(output);
-      if (this.box.isInitialized()) {
-         output.putBoolean("box_initialized", true);
-         BlockPos bMin = this.box.min();
-         BlockPos bMax = this.box.max();
-         output.putInt("box_minX", bMin.getX());
-         output.putInt("box_minY", bMin.getY());
-         output.putInt("box_minZ", bMin.getZ());
-         output.putInt("box_maxX", bMax.getX());
-         output.putInt("box_maxY", bMax.getY());
-         output.putInt("box_maxZ", bMax.getZ());
-      } else {
-         output.putBoolean("box_initialized", false);
-      }
+      BcBoxNbt.write(output, this.box, "box_initialized", "box_");
 
       output.putBoolean("markerBox", this.markerBox);
       output.putBoolean("scanning", this.scanning);
@@ -424,24 +417,14 @@ public class TileArchitectTable extends BcBlockEntity implements IDebuggable, Me
    @Override
    public void readData(BcValueIn input) {
       super.readData(input);
-      if (input.getBooleanOr("box_initialized", false)) {
-         int minX = input.getIntOr("box_minX", 0);
-         int minY = input.getIntOr("box_minY", 0);
-         int minZ = input.getIntOr("box_minZ", 0);
-         int maxX = input.getIntOr("box_maxX", 0);
-         int maxY = input.getIntOr("box_maxY", 0);
-         int maxZ = input.getIntOr("box_maxZ", 0);
-         this.box.reset();
-         this.box.setMin(new BlockPos(minX, minY, minZ));
-         this.box.setMax(new BlockPos(maxX, maxY, maxZ));
-      }
+      BcBoxNbt.read(input, this.box, "box_initialized", "box_");
 
       this.markerBox = input.getBooleanOr("markerBox", false);
       this.scanning = input.getBooleanOr("scanning", false);
       int stOrd = input.getIntOr("snapshotType", 0);
       EnumSnapshotType[] stValues = EnumSnapshotType.values();
       this.snapshotType = stOrd >= 0 && stOrd < stValues.length ? stValues[stOrd] : EnumSnapshotType.BLUEPRINT;
-      this.isValid = input.getBooleanOr("isValid", false);
+      this.isValid = input.getBooleanOr("isValid", false) && this.box.isInitialized() && isScannable(this.box.min(), this.box.max());
       this.name = input.getStringOr("name", "<unnamed>");
       input.read("items", CompoundTag.CODEC).ifPresent(this.itemManager::deserializeNBT);
       if (this.invSnapshotIn.getStackInSlot(0).isEmpty()) {

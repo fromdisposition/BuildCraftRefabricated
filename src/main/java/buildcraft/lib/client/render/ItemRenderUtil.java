@@ -12,8 +12,12 @@ import com.mojang.math.Axis;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.Random;
 import net.minecraft.client.Minecraft;
+//? if >= 1.21.10 {
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
+//?} else {
+/*import net.minecraft.client.renderer.MultiBufferSource;
+*///?}
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -24,16 +28,22 @@ import net.minecraft.world.item.ItemStack;
 public class ItemRenderUtil {
    private static final Random modelOffsetRandom = new Random(0L);
    private static PoseStack currentPoseStack;
-   private static SubmitNodeCollector currentCollector;
    private static int currentLight;
+   //? if >= 1.21.10 {
+   private static SubmitNodeCollector currentCollector;
    // Ghosts render the same stack many times per frame; resolve the model once per distinct stack.
    private static final Int2ObjectOpenHashMap<ItemStackRenderState> itemStateCache = new Int2ObjectOpenHashMap<>();
 
    public static void beginItemBatch(PoseStack poseStack, SubmitNodeCollector collector, int light) {
+      itemStateCache.clear();
+   //?} else {
+   /*private static MultiBufferSource currentCollector;
+
+   public static void beginItemBatch(PoseStack poseStack, MultiBufferSource collector, int light) {
+   *///?}
       currentPoseStack = poseStack;
       currentCollector = collector;
       currentLight = light;
-      itemStateCache.clear();
    }
 
    public static void renderItemStack(double x, double y, double z, ItemStack stack, int lightc, Direction dir, VertexConsumer bb) {
@@ -46,6 +56,7 @@ public class ItemRenderUtil {
             dir = Direction.EAST;
          }
 
+         //? if >= 1.21.10 {
          int signature = ItemStack.hashItemAndComponents(stack);
          ItemStackRenderState state = itemStateCache.get(signature);
          if (state == null) {
@@ -56,29 +67,38 @@ public class ItemRenderUtil {
             itemStateCache.put(signature, state);
          }
 
-         if (!state.isEmpty()) {
-            int itemModelCount = getStackModelCount(stackCount);
-            if (itemModelCount > 1) {
-               setupModelOffsetRandom(stack);
+         if (state.isEmpty()) {
+            return;
+         }
+         //?}
+
+         int itemModelCount = getStackModelCount(stackCount);
+         if (itemModelCount > 1) {
+            setupModelOffsetRandom(stack);
+         }
+
+         for (int i = 0; i < itemModelCount; i++) {
+            currentPoseStack.pushPose();
+            float dx = 0.0F;
+            float dy = 0.0F;
+            float dz = 0.0F;
+            if (i > 0) {
+               dx = (modelOffsetRandom.nextFloat() * 2.0F - 1.0F) * 0.08F;
+               dy = (modelOffsetRandom.nextFloat() * 2.0F - 1.0F) * 0.08F;
+               dz = (modelOffsetRandom.nextFloat() * 2.0F - 1.0F) * 0.08F;
             }
 
-            for (int i = 0; i < itemModelCount; i++) {
-               currentPoseStack.pushPose();
-               float dx = 0.0F;
-               float dy = 0.0F;
-               float dz = 0.0F;
-               if (i > 0) {
-                  dx = (modelOffsetRandom.nextFloat() * 2.0F - 1.0F) * 0.08F;
-                  dy = (modelOffsetRandom.nextFloat() * 2.0F - 1.0F) * 0.08F;
-                  dz = (modelOffsetRandom.nextFloat() * 2.0F - 1.0F) * 0.08F;
-               }
-
-               currentPoseStack.translate(x + dx, y + dy, z + dz);
-               currentPoseStack.scale(0.6F, 0.6F, 0.6F);
-               applyDirectionRotation(currentPoseStack, dir);
-               state.submit(currentPoseStack, currentCollector, lightc, OverlayTexture.NO_OVERLAY, 0);
-               currentPoseStack.popPose();
-            }
+            currentPoseStack.translate(x + dx, y + dy, z + dz);
+            currentPoseStack.scale(0.6F, 0.6F, 0.6F);
+            applyDirectionRotation(currentPoseStack, dir);
+            //? if >= 1.21.10 {
+            state.submit(currentPoseStack, currentCollector, lightc, OverlayTexture.NO_OVERLAY, 0);
+            //?} else {
+            /*Minecraft.getInstance().getItemRenderer().renderStatic(
+               stack, ItemDisplayContext.FIXED, lightc, OverlayTexture.NO_OVERLAY, currentPoseStack, currentCollector, Minecraft.getInstance().level, 0
+            );
+            *///?}
+            currentPoseStack.popPose();
          }
       }
    }

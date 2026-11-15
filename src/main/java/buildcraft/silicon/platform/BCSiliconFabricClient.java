@@ -20,15 +20,23 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.J
 //? if >= 26.1 {
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.AfterTranslucentFeatures;
-//?} else {
+//?} else if >= 1.21.10 {
 /*import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+*///?} else {
+/*import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 *///?}
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.entity.EntityRenderers;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 //? if < 26.1 {
 /*import buildcraft.silicon.BCSiliconBlocks;
-import net.fabricmc.fabric.api.client.rendering.v1.BlockRenderLayerMap;
+*///?}
+//? if < 1.21.10 {
+/*import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
+import net.minecraft.client.renderer.rendertype.RenderType;
+*///?} else if < 26.1 {
+/*import net.fabricmc.fabric.api.client.rendering.v1.BlockRenderLayerMap;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 *///?}
 
@@ -45,9 +53,14 @@ public final class BCSiliconFabricClient {
                new RenderLevelStageEvent.AfterTranslucentBlocks(context.poseStack(), context.levelState())
             )
          );
-      //?} else {
+      //?} else if >= 1.21.10 {
       /*WorldRenderEvents.END_MAIN.register(context -> RenderLaser.onRenderLevel(
          new RenderLevelStageEvent.AfterTranslucentBlocks(context.matrices(), context.worldState())
+      ));
+      *///?} else {
+      /*// 1.21.1 has no submit pipeline; the laser overlay draws immediately in AFTER_TRANSLUCENT.
+      WorldRenderEvents.AFTER_TRANSLUCENT.register(context -> RenderLaser.onRenderLevel(
+         new RenderLevelStageEvent.AfterTranslucentBlocks(context.matrixStack(), context.camera().getPosition())
       ));
       *///?}
       ClientPlayConnectionEvents.JOIN
@@ -60,12 +73,18 @@ public final class BCSiliconFabricClient {
       MenuScreens.register(BCSiliconMenuTypes.STAMPING_TABLE, GuiStampingTable::new);
       MenuScreens.register(BCSiliconMenuTypes.PACKAGER, GuiPackager::new);
       MenuScreens.register(BCSiliconMenuTypes.GATE, GuiGate::new);
+      //? if >= 1.21.10 {
       EntityRenderers.register(BCSiliconEntities.PACKAGE, NoopRenderer::new);
-      //? if < 26.1 {
-      /*// The programming table model has a glass top (minecraft:block/glass); without an explicit cutout
+      //?} else {
+      /*// Vanilla EntityRenderers.register is private on 1.21.1.
+      EntityRendererRegistry.register(BCSiliconEntities.PACKAGE, NoopRenderer::new);
+      *///?}
       // chunk layer it renders on the solid layer and the glass turns opaque (flat dark centre). 26.1+
       // resolves the render layer from the model/block, so this is only needed on <26.1.
-      BlockRenderLayerMap.putBlock(BCSiliconBlocks.PROGRAMMING_TABLE, ChunkSectionLayer.CUTOUT);
+      //? if < 1.21.10 {
+      /*BlockRenderLayerMap.INSTANCE.putBlock(BCSiliconBlocks.PROGRAMMING_TABLE, RenderType.cutout());
+      *///?} else if < 26.1 {
+      /*BlockRenderLayerMap.putBlock(BCSiliconBlocks.PROGRAMMING_TABLE, ChunkSectionLayer.CUTOUT);
       *///?}
    }
 }

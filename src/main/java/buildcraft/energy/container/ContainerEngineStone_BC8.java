@@ -208,7 +208,11 @@ public class ContainerEngineStone_BC8 extends BcMenu {
       private final TileEngineStone_BC8 engine;
 
       public FuelSlot(TileEngineStone_BC8 engine, int index, int x, int y) {
+         //? if >= 26.4 {
+         /*super(new ContainerEngineStone_BC8.FuelContainer(engine), index, x, y, Slot.Section.FUEL);
+         *///?} else {
          super(new ContainerEngineStone_BC8.FuelContainer(engine), index, x, y);
+         //?}
          this.engine = engine;
       }
 

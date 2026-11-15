@@ -71,11 +71,10 @@ public class PipeBlockStateModel implements BakedModel, FabricBakedModel {
       QuadEmitter emitter = context.getEmitter();
       this.emitDelegate(emitter, state, random.get());
       if (blockView.getBlockEntityRenderData(pos) instanceof PipeModelKey key) {
-         PipeModelCacheBase.PipeBaseCutoutKey cutoutKey = new PipeModelCacheBase.PipeBaseCutoutKey(key);
-         emitQuads(emitter, PipeMutableQuadCache.cutoutQuads(cutoutKey), this.cutoutMaterial);
+         emitQuads(emitter, PipeMutableQuadCache.cutoutQuads(key.bodyKey()), this.cutoutMaterial);
          if (key.colour != null) {
             int alpha = key.definition != null && key.definition.flowType == PipeApi.flowFluids ? 255 : ModelPipe.PIPE_PAINT_ALPHA;
-            emitQuads(emitter, PipeMutableQuadCache.maskQuads(cutoutKey, alpha), this.translucentMaterial);
+            emitQuads(emitter, PipeMutableQuadCache.maskQuads(key.bodyKey(), alpha), this.translucentMaterial);
          }
       }
    }

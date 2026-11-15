@@ -139,17 +139,6 @@ public class BlockHeatExchange extends BcTileBlock implements ICustomRotationHan
       return new TileHeatExchange(pos, state);
    }
 
-   // Vanilla only calls the BE hook preRemoveSideEffects from 1.21.2; below that, drop the fluid shards here instead.
-   //? if < 1.21.10 {
-   /*@Override
-   protected void onRemove(net.minecraft.world.level.block.state.BlockState state, net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState newState, boolean movedByPiston) {
-      if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof buildcraft.factory.tile.TileHeatExchange tile) {
-         tile.preRemoveSideEffects(pos, state);
-      }
-      super.onRemove(state, level, pos, newState, movedByPiston);
-   }
-   *///?}
-
    @Nullable
    @Override
    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {

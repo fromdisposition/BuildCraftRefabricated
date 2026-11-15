@@ -53,6 +53,18 @@ public class BcCraftingRecipeBookComponent extends RecipeBookComponent<Container
       super(menu, TABS);
    }
 
+   //? if >= 26.4 {
+   /*/^* Pre-26.4 call shape; 26.4 works out the narrow-screen flag itself. ^/
+   public void init(int width, int height, net.minecraft.client.Minecraft minecraft, boolean widthTooNarrow) {
+      this.init(width, height, minecraft);
+   }
+
+   /^* Pre-26.4 helper, gone from vanilla: the container's left edge with the book open or closed. ^/
+   public int updateScreenPosition(int width, int imageWidth) {
+      return this.isVisible() && !this.isWidthTooNarrow() ? 177 + (width - imageWidth - 200) / 2 : (width - imageWidth) / 2;
+   }
+   *///?}
+
    @Override
    protected boolean isCraftingSlot(Slot slot) {
       return (this.menu).getResultSlot() == slot || (this.menu).getInputGridSlots().contains(slot);

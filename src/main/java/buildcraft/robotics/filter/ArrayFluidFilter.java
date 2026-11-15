@@ -47,7 +47,7 @@ public class ArrayFluidFilter implements IFluidFilter {
       }
 
       for (Fluid filter : this.fluids) {
-         if (filter != null && filter.isSame(fluid)) {
+         if (filter != null && buildcraft.lib.fluid.FluidCompat.same(filter, fluid)) {
             return true;
          }
       }

@@ -7,7 +7,7 @@
 package buildcraft.lib.client.guide;
 
 import buildcraft.api.core.BCLog;
-import buildcraft.api.registry.IScriptableRegistry;
+import buildcraft.lib.misc.OptionallyDisabled;
 import buildcraft.lib.client.guide.entry.PageEntry;
 import buildcraft.lib.client.guide.entry.PageEntryExternal;
 import buildcraft.lib.client.guide.entry.PageEntryFluidStack;
@@ -89,7 +89,7 @@ public final class GuidePageRegistry {
             BCLog.logger.warn("[lib.guide] Skipping guide entry " + id + ": unknown type '" + typeName + "'.");
             return;
          }
-         IScriptableRegistry.OptionallyDisabled<? extends PageEntry<?>> result = type.deserialize(id, json, GSON::fromJson);
+         OptionallyDisabled<? extends PageEntry<?>> result = type.deserialize(id, json, GSON::fromJson);
          if (result.isPresent()) {
             this.entries.put(id, result.get());
          }

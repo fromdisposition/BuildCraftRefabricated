@@ -49,6 +49,8 @@ public abstract class BcMenuRecipeBook extends RecipeBookMenu implements IBcMenu
    public static final int NET_BUCKET_TRANSFER = BcMenu.NET_BUCKET_TRANSFER;
    public final Player player;
    private final List<Widget_Neptune<?>> widgets = new ArrayList<>();
+   protected int playerInvStart = -1;
+   protected int playerInvEnd = -1;
 
    protected BcMenuRecipeBook(MenuType<?> menuType, int containerId, Player player) {
       super(menuType, containerId);
@@ -60,6 +62,7 @@ public abstract class BcMenuRecipeBook extends RecipeBookMenu implements IBcMenu
    }
 
    protected void addFullPlayerInventory(int startX, int startY, Inventory inv) {
+      this.playerInvStart = this.slots.size();
       // addStandardInventorySlots lets mods that mixin-extend the player inventory (e.g. Inventory Extended) add
       // their extra rows to BC GUIs too; 1.21.1 has no such helper, so it keeps the manual loop.
       //? if >= 1.21.10 {
@@ -75,6 +78,7 @@ public abstract class BcMenuRecipeBook extends RecipeBookMenu implements IBcMenu
          this.addSlot(new Slot(inv, sx, startX + sx * 18, startY + 58));
       }
       *///?}
+      this.playerInvEnd = this.slots.size();
    }
 
    public <W extends Widget_Neptune<?>> W addWidget(W widget) {
@@ -155,7 +159,7 @@ public abstract class BcMenuRecipeBook extends RecipeBookMenu implements IBcMenu
          return ItemStack.EMPTY;
       }
 
-      return BcMenuSupport.quickMoveStack(this, index, this::moveItemStackTo);
+      return BcMenuSupport.quickMoveStack(this, index, this::moveItemStackTo, this.playerInvStart, this.playerInvEnd);
    }
 
    @Override

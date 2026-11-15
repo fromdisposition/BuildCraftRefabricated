@@ -32,7 +32,15 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HalfTransparentBlock;
+//? if >= 26.4 {
+/*import java.util.Optional;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
+*///?} else {
 import net.minecraft.world.level.block.SoundType;
+//?}
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.BlockBehaviour.Properties;
 import net.minecraft.world.level.block.state.StateDefinition.Builder;
@@ -140,6 +148,23 @@ public class BlockWaterGel extends HalfTransparentBlock {
       }
    }
 
+   //? if >= 1.21.10 {
+   @Override
+   protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+      GelOwnerSavedData.getOrCreate(level).removeOwner(pos);
+      super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+   }
+   //?} else {
+   /*@Override
+   protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+      if (!level.isClientSide() && !state.is(newState.getBlock())) {
+         GelOwnerSavedData.getOrCreate(level).removeOwner(pos);
+      }
+
+      super.onRemove(state, level, pos, newState, movedByPiston);
+   }
+   *///?}
+
    private static boolean notTouchingWater(Level level, BlockPos pos) {
       for (Direction face : Direction.values()) {
          if (isGellableWater(level, pos.relative(face))) {
@@ -165,11 +190,18 @@ public class BlockWaterGel extends HalfTransparentBlock {
       return state.is(this);
    }
 
+   //? if >= 26.4 {
+   /*@Override
+   protected Optional<ResourceKey<BlockSoundSet>> getSounds(BlockState state) {
+      return Optional.of(state.getValue(PROP_STAGE).soundSet);
+   }
+   *///?} else {
    @Override
    public SoundType getSoundType(BlockState state) {
       BlockWaterGel.GelStage stage = state.getValue(PROP_STAGE);
       return stage.soundType;
    }
+   //?}
 
    @Override
    public float defaultDestroyTime() {
@@ -209,12 +241,22 @@ public class BlockWaterGel extends HalfTransparentBlock {
       GEL(1.5F, false, 0.1F);
 
       public static final BlockWaterGel.GelStage[] VALUES = values();
-      public final SoundType soundType;
       public final String modelName = this.name().toLowerCase(Locale.ROOT);
+      public final float soundPitch;
+      //? if >= 26.4 {
+      /*/^* Data-driven on 26.4+; the matching block_sound_set JSON comes from datagen. ^/
+      public final ResourceKey<BlockSoundSet> soundSet = ResourceKey.create(
+         Registries.BLOCK_SOUND_SET, Identifier.fromNamespaceAndPath("buildcraftfactory", "water_gel_" + this.modelName)
+      );
+      *///?} else {
+      public final SoundType soundType;
+      //?}
       public final boolean spreading;
       public final float hardness;
 
       GelStage(float pitch, boolean spreading, float hardness) {
+         this.soundPitch = pitch;
+         //? if < 26.4 {
          this.soundType = new SoundType(
             SoundType.SLIME_BLOCK.volume,
             pitch,
@@ -224,6 +266,7 @@ public class BlockWaterGel extends HalfTransparentBlock {
             SoundEvents.SLIME_BLOCK_HIT,
             SoundEvents.SLIME_BLOCK_FALL
          );
+         //?}
          this.spreading = spreading;
          this.hardness = hardness;
       }

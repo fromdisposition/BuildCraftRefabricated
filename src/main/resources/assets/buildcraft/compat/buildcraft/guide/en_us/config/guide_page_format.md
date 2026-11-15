@@ -15,10 +15,10 @@ Every tag has is in the form &lt;name arguments/&gt; - where the name is the tag
 These will make a link to another guide book page, using the title and icon from that linked page. Alternatively you can make a link to an ItemStack or Statement even if they don't have an existing guide book page.
 For example:
 <guide_md>
-&lt;link to="buildcraft:config/json_insn_format"/&gt;
+&lt;link to="buildcraft:item/wrench"/&gt;
 </guide_md>
 will result in:
-<link to="buildcraft:config/json_insn_format"/>
+<link to="buildcraft:item/wrench"/>
 
 or:
 <guide_md>
@@ -101,7 +101,7 @@ You can also pin one specific recipe by its registry id with the `id` attribute.
 </guide_md>
 <recipe id="buildcraftsilicon:gate_basic"/>
 
-Add `type="assembling"` to pin an Assembly Table recipe instead, looked up by its registry name (rather than a crafting recipe's ResourceLocation). This lets a page interleave a gate's crafting and assembly recipes in a deliberate order:
+Add `type="assembling"` to pin an Assembly Table recipe instead, looked up by its registry name (rather than a crafting recipe's Identifier). This lets a page interleave a gate's crafting and assembly recipes in a deliberate order:
 <guide_md>
 &lt;recipe id="gate-and-IRON-NO_MODIFIER" type="assembling"/&gt;
 </guide_md>

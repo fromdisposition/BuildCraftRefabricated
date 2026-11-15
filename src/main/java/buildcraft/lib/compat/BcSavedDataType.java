@@ -56,10 +56,10 @@ public final class BcSavedDataType<T extends SavedData> {
    /*public SavedData.Factory<T> factory() {
       return new SavedData.Factory<>(
          this.constructor,
-         // Parse failures must FAIL LOUDLY, never fall back to a fresh instance: computeIfAbsent would adopt the
-         // empty replacement and the next autosave would overwrite the file -- silently wiping every robot / wire
-         // system / volume box stored in it. Throwing matches the >=1.21.10 SavedDataType behaviour: the world
-         // refuses to load with a clear report and the data on disk stays untouched until the cause is fixed.
+         // A parse failure throws here, but vanilla's DimensionDataStorage.readSavedData catches it, logs "Error
+         // loading saved data" and returns null: computeIfAbsent then creates a fresh, empty instance, the world
+         // loads, and once that instance is saved it overwrites the file. >=1.21.10 behaves the same (codec errors
+         // are logged through resultOrPartial and also end in a fresh instance).
          (tag, provider) -> this.codec.parse(RegistryOps.create(NbtOps.INSTANCE, provider), tag)
             .getOrThrow(msg -> new IllegalStateException("Failed to load saved data '" + this.name() + "': " + msg)),
          this.dataFixType

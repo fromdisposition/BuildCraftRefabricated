@@ -200,7 +200,11 @@ public class ContainerArchitectTable extends ContainerBCTile<TileArchitectTable>
 
    private static class SnapshotInputSlot extends Slot {
       public SnapshotInputSlot(Container container, int index, int x, int y) {
+         //? if >= 26.4 {
+         /*super(container, index, x, y, Slot.Section.CONTAINER);
+         *///?} else {
          super(container, index, x, y);
+         //?}
       }
 
       @Override
@@ -211,7 +215,11 @@ public class ContainerArchitectTable extends ContainerBCTile<TileArchitectTable>
 
    private static class SnapshotOutputSlot extends Slot {
       public SnapshotOutputSlot(Container container, int index, int x, int y) {
+         //? if >= 26.4 {
+         /*super(container, index, x, y, Slot.Section.CONTAINER);
+         *///?} else {
          super(container, index, x, y);
+         //?}
       }
 
       @Override

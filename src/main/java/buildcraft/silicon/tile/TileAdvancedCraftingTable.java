@@ -13,11 +13,6 @@ import buildcraft.lib.tile.ItemHandlerSimple;
 import buildcraft.lib.tile.craft.WorkbenchCrafting;
 import buildcraft.silicon.BCSiliconBlockEntities;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup.Provider;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import buildcraft.lib.nbt.BcValueIn;
@@ -97,15 +92,5 @@ public class TileAdvancedCraftingTable extends TileLaserTableBase {
    public void readData(BcValueIn input) {
       super.readData(input);
       this.resultClient = input.read("resultClient", ItemStack.CODEC).orElse(ItemStack.EMPTY);
-   }
-
-   @Override
-   public CompoundTag getUpdateTag(Provider registries) {
-      return this.saveCustomOnly(registries);
-   }
-
-   @Override
-   public Packet<ClientGamePacketListener> getUpdatePacket() {
-      return ClientboundBlockEntityDataPacket.create(this);
    }
 }

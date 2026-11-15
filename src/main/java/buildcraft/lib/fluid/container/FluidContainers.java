@@ -36,7 +36,7 @@ public final class FluidContainers {
                return new ItemStack(entry.bucket());
             }
 
-            Item bucket = fluid.getBucket();
+            Item bucket = buildcraft.lib.fluid.FluidCompat.bucket(fluid);
             if (bucket != null) {
                return new ItemStack(bucket);
             }

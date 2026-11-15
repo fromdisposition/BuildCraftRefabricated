@@ -19,10 +19,8 @@ public class DistillerRenderState extends BlockEntityRenderState {
 *///?}
    public float partialTick;
    public Direction facing;
-   //? if >= 1.21.10 {
    @Nullable
-   public RenderDistiller.TankSizes sizes;
-   //?}
+   public FactoryRenderGeometry.DistillerSizes sizes;
    @Nullable
    public DistillerFluidSnapshot fluidIn;
    @Nullable

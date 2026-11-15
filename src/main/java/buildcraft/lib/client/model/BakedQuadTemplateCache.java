@@ -46,6 +46,10 @@ public final class BakedQuadTemplateCache<K> {
       this.templates.invalidateAll();
    }
 
+   public List<MutableQuad> templates(K key) {
+      return this.templates.getUnchecked(key);
+   }
+
    private List<MutableQuad> buildTemplates(K key) {
       List<BakedQuad> baked = this.baker.apply(key);
       List<MutableQuad> result = new ArrayList<>(baked.size());
@@ -63,37 +67,10 @@ public final class BakedQuadTemplateCache<K> {
       return result;
    }
 
-   /** Resolver returns -1 for untinted; the colour multiplies the vertex colour so the baked face shade survives. */
-   public void renderTintResolved(K key, Pose pose, VertexConsumer buffer, int light, java.util.function.IntUnaryOperator tintToRgb) {
-      MutableQuad scratch = RENDER_SCRATCH.get();
-
-      for (MutableQuad template : this.templates.getUnchecked(key)) {
-         scratch.copyFrom(template);
-         int tint = template.getTint();
-         if (tint >= 0) {
-            int rgb = tintToRgb.applyAsInt(tint);
-            if (rgb != -1) {
-               multiplyColour(scratch, rgb >> 16 & 0xFF, rgb >> 8 & 0xFF, rgb & 0xFF);
-            }
-         }
-
-         scratch.lighti(light);
-         scratch.render(pose, buffer);
-      }
-   }
-
-   private static void multiplyColour(MutableQuad quad, int r, int g, int b) {
-      for (MutableVertex vertex : new MutableVertex[]{quad.vertex_0, quad.vertex_1, quad.vertex_2, quad.vertex_3}) {
-         vertex.colouri(
-            (vertex.colour_r & 0xFF) * r / 255, (vertex.colour_g & 0xFF) * g / 255, (vertex.colour_b & 0xFF) * b / 255, vertex.colour_a & 0xFF
-         );
-      }
-   }
-
    public void render(K key, Pose pose, VertexConsumer buffer, int light) {
       MutableQuad scratch = RENDER_SCRATCH.get();
 
-      for (MutableQuad template : this.templates.getUnchecked(key)) {
+      for (MutableQuad template : this.templates(key)) {
          scratch.copyFrom(template);
          scratch.lighti(light);
          scratch.render(pose, buffer);
@@ -108,7 +85,7 @@ public final class BakedQuadTemplateCache<K> {
       int b = argb & 0xFF;
       MutableQuad scratch = RENDER_SCRATCH.get();
 
-      for (MutableQuad template : this.templates.getUnchecked(key)) {
+      for (MutableQuad template : this.templates(key)) {
          scratch.copyFrom(template);
          scratch.colouri(r, g, b, a);
          scratch.lighti(light);

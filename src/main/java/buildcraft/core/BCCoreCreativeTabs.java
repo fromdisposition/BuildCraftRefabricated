@@ -63,7 +63,7 @@ public final class BCCoreCreativeTabs {
                }
 
                for (BCEnergyFluidsFabric.FluidEntry entry : BCEnergyFluidsFabric.ALL) {
-                  output.accept(new ItemStack(entry.still().getBucket()));
+                  output.accept(new ItemStack(buildcraft.lib.fluid.FluidCompat.bucket(entry.still())));
                }
 
                if (BCEnergyItems.GLOB_OF_OIL != null) {

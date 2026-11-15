@@ -1,6 +1,7 @@
 package buildcraft.lib.fabric.mixin.client;
 
 import buildcraft.fabric.fluid.BcFluidTags;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.Camera;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
@@ -11,12 +12,11 @@ import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.jspecify.annotations.Nullable;
 
 @Mixin(Camera.class)
 public class CameraBcFluidMixin {
+   //? if < 26.4 {
    //? if >= 1.21.11 {
    @Shadow
    @Nullable
@@ -44,12 +44,12 @@ public class CameraBcFluidMixin {
    }
    *///?}
 
-   @Inject(method = "getFluidInCamera", at = @At("RETURN"), cancellable = true)
-   private void buildcraft$bcFluidFogType(CallbackInfoReturnable<FogType> cir) {
+   @ModifyReturnValue(method = "getFluidInCamera", at = @At("RETURN"))
+   private FogType buildcraft$bcFluidFogType(FogType original) {
       // Only override when vanilla returned NONE — any other fog type (WATER, LAVA, POWDER_SNOW)
       // already reflects the player's actual environment and must not be replaced.
-      if (cir.getReturnValue() != FogType.NONE || this.level == null) {
-         return;
+      if (original != FogType.NONE || this.level == null) {
+         return original;
       }
 
       //? if >= 1.21.11 {
@@ -59,7 +59,9 @@ public class CameraBcFluidMixin {
       *///?}
       FluidState state = this.level.getFluidState(pos);
       if (state.is(BcFluidTags.BC_FLUIDS) && this.position.y < pos.getY() + state.getHeight(this.level, pos)) {
-         cir.setReturnValue(FogType.WATER);
+         return FogType.WATER;
       }
+      return original;
    }
+   //?}
 }

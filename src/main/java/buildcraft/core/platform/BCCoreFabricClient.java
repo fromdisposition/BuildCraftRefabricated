@@ -16,18 +16,29 @@ import buildcraft.lib.client.render.laser.LaserBatch;
 import buildcraft.lib.client.render.tile.RenderEngine_BC8;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.EndTick;
+//? if >= 1.21.10 {
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+//?} else {
+/*import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+*///?}
 //? if >= 26.1 {
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.AfterTranslucentFeatures;
-//?} else {
+//?} else if >= 1.21.10 {
 /*import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+*///?} else {
+/*import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 *///?}
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 //? if < 26.1 {
 /*import buildcraft.core.BCCoreBlocks;
-import net.fabricmc.fabric.api.client.rendering.v1.BlockRenderLayerMap;
+*///?}
+//? if < 1.21.10 {
+/*import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
+import net.minecraft.client.renderer.rendertype.RenderType;
+*///?} else if < 26.1 {
+/*import net.fabricmc.fabric.api.client.rendering.v1.BlockRenderLayerMap;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 *///?}
 //? if >= 26.2 {
@@ -53,10 +64,14 @@ public final class BCCoreFabricClient {
       /*LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register((AfterTranslucentFeatures)context ->
          MarkerRenderer.renderMarkers(context.poseStack(), context.levelState().cameraRenderState.pos)
       );
-      *///?} else {
-      /*// 1.21.x has no AfterTranslucent phase; END_MAIN runs after the main (incl. translucent) pass.
+      *///?} else if >= 1.21.10 {
+      /*// 1.21.10+ has no AfterTranslucent phase; END_MAIN runs after the main (incl. translucent) pass.
       WorldRenderEvents.END_MAIN.register(
          context -> MarkerRenderer.renderMarkers(context.matrices(), context.gameRenderer().getMainCamera().position())
+      );
+      *///?} else {
+      /*WorldRenderEvents.AFTER_TRANSLUCENT.register(
+         context -> MarkerRenderer.renderMarkers(context.matrixStack(), context.camera().getPosition())
       );
       *///?}
       BlockEntityRenderers.register(BCCoreBlockEntities.ENGINE_REDSTONE, ctx -> new RenderEngine_BC8(BCCoreModels::getWoodEngineQuads));
@@ -64,7 +79,13 @@ public final class BCCoreFabricClient {
       MenuScreens.register(BCCoreMenuTypes.LIST, GuiList::new);
       ListTooltipHandler.register();
       ClientTickEvents.END_CLIENT_TICK.register((EndTick)client -> DebugOverlayHelper.onClientTick());
+      //? if >= 26.4 {
+      /*HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("buildcraftcore", "debug_overlay"), graphics -> DebugOverlayRenderer.render(graphics, graphics.deltaTracker()));
+      *///?} else if >= 1.21.10 {
       HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("buildcraftcore", "debug_overlay"), DebugOverlayRenderer::render);
+      //?} else {
+      /*HudRenderCallback.EVENT.register(DebugOverlayRenderer::render);
+      *///?}
       BCTooltips.init();
       BCTooltips.addTooltip(BCCoreItems.ENGINE_CREATIVE, "tip.block.engine_creative");
       BCTooltips.addTooltip(BCCoreItems.ENGINE_REDSTONE, "tip.block.engine_redstone");
@@ -74,10 +95,12 @@ public final class BCCoreFabricClient {
          BCTooltips.addTooltip(BCCoreItems.POWER_TESTER, "tip.block.power_tester");
       }
 
-      //? if < 26.1 {
-      /*// Path/volume markers use the torch-cross model (transparent corners); they need the cutout chunk
       // layer on <26.1 or the transparent pixels render opaque black. 26.1+ derives this from the model.
-      BlockRenderLayerMap.putBlock(BCCoreBlocks.MARKER_PATH, ChunkSectionLayer.CUTOUT);
+      //? if < 1.21.10 {
+      /*BlockRenderLayerMap.INSTANCE.putBlock(BCCoreBlocks.MARKER_PATH, RenderType.cutout());
+      BlockRenderLayerMap.INSTANCE.putBlock(BCCoreBlocks.MARKER_VOLUME, RenderType.cutout());
+      *///?} else if < 26.1 {
+      /*BlockRenderLayerMap.putBlock(BCCoreBlocks.MARKER_PATH, ChunkSectionLayer.CUTOUT);
       BlockRenderLayerMap.putBlock(BCCoreBlocks.MARKER_VOLUME, ChunkSectionLayer.CUTOUT);
       *///?}
    }

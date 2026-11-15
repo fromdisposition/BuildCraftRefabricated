@@ -182,9 +182,18 @@ public abstract class BcScreen<C extends net.minecraft.world.inventory.AbstractC
    }
 
    //? if >= 26.1 {
+   //? if >= 26.4 {
+   /*@Override
+   public void extractBackground(GuiGraphicsExtractor graphics) {
+      int mouseX = graphics.mouseX();
+      int mouseY = graphics.mouseY();
+      float partialTicks = graphics.partialTicks();
+      super.extractBackground(graphics);
+   *///?} else {
    @Override
    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
       super.extractBackground(graphics, mouseX, mouseY, partialTicks);
+   //?}
       BCGraphics bcg = new BCGraphics(graphics);
       GuiIcon.setGuiGraphics(bcg);
       this.mainGui.drawBackgroundLayer(partialTicks, mouseX, mouseY, () -> {
@@ -194,11 +203,22 @@ public abstract class BcScreen<C extends net.minecraft.world.inventory.AbstractC
       this.mainGui.drawElementBackgrounds();
    }
 
+   //? if >= 26.4 {
+   /*@Override
+   public void extractRenderState(GuiGraphicsExtractor graphics) {
+      int mouseX = graphics.mouseX();
+      int mouseY = graphics.mouseY();
+      float partialTicks = graphics.partialTicks();
+      BCGraphics bcg = new BCGraphics(graphics);
+      GuiIcon.setGuiGraphics(bcg);
+      super.extractRenderState(graphics);
+   *///?} else {
    @Override
    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
       BCGraphics bcg = new BCGraphics(graphics);
       GuiIcon.setGuiGraphics(bcg);
       super.extractRenderState(graphics, mouseX, mouseY, partialTicks);
+   //?}
       bcg.nextStratum();
       this.mainGui.drawDragLayer(bcg);
       this.mainGui.drawMenuOverlayLayer(bcg);
@@ -284,8 +304,13 @@ public abstract class BcScreen<C extends net.minecraft.world.inventory.AbstractC
    }
 
    //? if >= 26.1 {
+   //? if >= 26.4 {
+   /*@Override
+   protected void extractLabels(GuiGraphicsExtractor graphics) {
+   *///?} else {
    @Override
    protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+   //?}
       BCGraphics bcg = new BCGraphics(graphics);
       GuiIcon.setGuiGraphics(bcg);
       this.mainGui.preDrawForeground();

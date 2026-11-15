@@ -30,29 +30,24 @@ import buildcraft.lib.fluid.stack.FluidStack;
 import buildcraft.lib.misc.AdvancementUtil;
 import buildcraft.lib.misc.BlockDropsUtil;
 import buildcraft.lib.misc.LocaleUtil;
-import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
-import net.minecraft.server.level.ServerLevel;
 import buildcraft.lib.mj.MjBatteryReceiver;
 import buildcraft.lib.tile.ItemHandlerSimple;
 import com.mojang.authlib.GameProfile;
 import java.util.List;
-import java.util.UUID;
 import javax.annotation.Nullable;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -62,12 +57,11 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import buildcraft.lib.nbt.BcValueIn;
 import buildcraft.lib.nbt.BcValueOut;
-//? if >= 1.21.10 {
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
-//?}
+import buildcraft.lib.misc.MessageUtil;
+import buildcraft.lib.nbt.BcOwnerNbt;
+import buildcraft.lib.tile.BcBaseBlockEntity;
 
-public class TileDistiller extends BlockEntity implements MenuProvider, BlockEntityExtendedMenu, IDebuggable {
+public class TileDistiller extends BcBaseBlockEntity implements MenuProvider, BlockEntityExtendedMenu, IDebuggable, Clearable {
    public static final long MAX_MJ_PER_TICK = 6L * MjAPI.MJ;
    private static final Identifier ADVANCEMENT_HEATING_AND_DISTILLING = Identifier.parse("buildcraftfactory:heating_and_distilling");
    private static final Identifier ADVANCEMENT_REFINE_AND_REDEFINE = Identifier.parse("buildcraftenergy:refine_and_redefine");
@@ -77,6 +71,13 @@ public class TileDistiller extends BlockEntity implements MenuProvider, BlockEnt
    private final MjBattery mjBattery = new MjBattery(1024L * MjAPI.MJ);
    private final IMjReceiver mjReceiver = new MjBatteryReceiver(this.mjBattery);
    public final ItemHandlerSimple containerSlots = new ItemHandlerSimple(3, 1);
+
+   @Override
+   public void clearContent() {
+      for (int slot = 0; slot < this.containerSlots.getSlots(); slot++) {
+         this.containerSlots.setStackInSlot(slot, ItemStack.EMPTY);
+      }
+   }
    private final FluidSmoother smoothIn;
    private final FluidSmoother smoothGasOut;
    private final FluidSmoother smoothLiquidOut;
@@ -100,6 +101,8 @@ public class TileDistiller extends BlockEntity implements MenuProvider, BlockEnt
    private boolean lastSyncedActive;
    private boolean lastSyncedStuck;
    private long lastSyncedPower;
+   private long lastStoredPower;
+   private long lastDistillPower;
 
    public TileDistiller(BlockPos pos, BlockState state) {
       super(BCFactoryBlockEntities.DISTILLER, pos, state);
@@ -157,16 +160,7 @@ public class TileDistiller extends BlockEntity implements MenuProvider, BlockEnt
       if (placer instanceof Player player) {
          this.owner = player.getGameProfile();
          this.setChanged();
-         if (this.level != null && !this.level.isClientSide()) {
-            if (this.level instanceof ServerLevel level) {
-               Packet<?> packet = this.getUpdatePacket();
-               if (packet != null) {
-                  for (ServerPlayer trackingPlayer : PlayerLookup.tracking(level, this.getBlockPos())) {
-                     trackingPlayer.connection.send(packet);
-                  }
-               }
-            }
-         }
+         MessageUtil.sendUpdateToTrackingPlayers(this);
       }
    }
 
@@ -302,8 +296,7 @@ public class TileDistiller extends BlockEntity implements MenuProvider, BlockEnt
          }
 
          if (this.currentRecipe == null) {
-            this.mjBattery.addPowerChecking(this.distillPower, false);
-            this.distillPower = 0L;
+            this.distillPower = this.mjBattery.addPowerChecking(this.distillPower, false);
             this.isActive = false;
             this.isStuck = false;
          } else {
@@ -355,8 +348,7 @@ public class TileDistiller extends BlockEntity implements MenuProvider, BlockEnt
                   this.creditRefineAndRedefine(outGas, outLiquid);
                }
             } else {
-               this.mjBattery.addPowerChecking(this.distillPower, false);
-               this.distillPower = 0L;
+               this.distillPower = this.mjBattery.addPowerChecking(this.distillPower, false);
                this.isActive = false;
             }
          }
@@ -403,15 +395,13 @@ public class TileDistiller extends BlockEntity implements MenuProvider, BlockEnt
             this.lastSyncedStuck = this.isStuck;
             this.lastSyncedPower = this.powerAvgClient;
             this.setChanged();
-            if (this.level instanceof ServerLevel level) {
-               Packet<?> packet = this.getUpdatePacket();
-               if (packet != null) {
-                  for (ServerPlayer trackingPlayer : PlayerLookup.tracking(level, this.getBlockPos())) {
-                     trackingPlayer.connection.send(packet);
-                  }
-               }
-            }
+            MessageUtil.sendUpdateToTrackingPlayers(this);
+         } else if (this.mjBattery.getStored() != this.lastStoredPower || this.distillPower != this.lastDistillPower) {
+            this.setChanged();
          }
+
+         this.lastStoredPower = this.mjBattery.getStored();
+         this.lastDistillPower = this.distillPower;
       }
    }
 
@@ -426,17 +416,13 @@ public class TileDistiller extends BlockEntity implements MenuProvider, BlockEnt
       left.add("CurrRecipe = " + this.currentRecipe);
    }
 
-   //? if >= 1.21.10 {
    @Override
-   //?}
    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
       if (this.level != null && !this.level.isClientSide()) {
          this.dropContents(pos);
       }
 
-      //? if >= 1.21.10 {
       super.preRemoveSideEffects(pos, state);
-      //?}
    }
 
    private void dropContents(BlockPos pos) {
@@ -483,37 +469,9 @@ public class TileDistiller extends BlockEntity implements MenuProvider, BlockEnt
       return new ContainerDistiller(containerId, playerInv, this);
    }
 
-   //? if >= 1.21.10 {
    @Override
-   protected void saveAdditional(ValueOutput output) {
-      super.saveAdditional(output);
-      this.writeData(new BcValueOut(output));
-   }
-
-   @Override
-   public void loadAdditional(ValueInput input) {
-      super.loadAdditional(input);
-      buildcraft.lib.tile.BcBlockEntity.guardTileRead(this, () -> this.readData(new BcValueIn(input)));
-   }
-   //?} else {
-   /*protected void saveAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-      super.saveAdditional(tag, registries);
-      this.writeData(new BcValueOut(tag, registries));
-   }
-
-   protected void loadAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-      super.loadAdditional(tag, registries);
-      buildcraft.lib.tile.BcBlockEntity.guardTileRead(this, () -> this.readData(new BcValueIn(tag, registries)));
-   }
-   *///?}
-
    protected void writeData(BcValueOut output) {
-      if (this.owner != null && BcAuth.id(this.owner) != null) {
-         output.putString("ownerUUID", BcAuth.id(this.owner).toString());
-         if (BcAuth.name(this.owner) != null) {
-            output.putString("ownerName", BcAuth.name(this.owner));
-         }
-      }
+      BcOwnerNbt.write(output, this.owner);
 
       if (!this.tankIn.isEmpty()) {
          output.store("fluidIn", FluidStack.CODEC, this.tankIn.getFluidStack());
@@ -535,15 +493,9 @@ public class TileDistiller extends BlockEntity implements MenuProvider, BlockEnt
       output.store("containerSlots", CompoundTag.CODEC, this.containerSlots.serializeNBT());
    }
 
+   @Override
    protected void readData(BcValueIn input) {
-      String ownerUuid = input.getStringOr("ownerUUID", "");
-      if (!ownerUuid.isEmpty()) {
-         try {
-            this.owner = new GameProfile(UUID.fromString(ownerUuid), input.getStringOr("ownerName", "Unknown"));
-         } catch (IllegalArgumentException e) {
-            this.owner = null;
-         }
-      }
+      this.owner = BcOwnerNbt.read(input, this.owner);
 
       FluidStack fluidIn = input.read("fluidIn", FluidStack.CODEC).orElse(FluidStack.EMPTY);
       this.tankIn.setContents(fluidIn.isEmpty() ? FluidStack.EMPTY : fluidIn);
@@ -562,15 +514,5 @@ public class TileDistiller extends BlockEntity implements MenuProvider, BlockEnt
 
    private static FluidStack syncIdentity(FluidStack stack) {
       return stack.isEmpty() ? FluidStack.EMPTY : stack.copyWithAmount(1);
-   }
-
-   @Override
-   public CompoundTag getUpdateTag(Provider registries) {
-      return this.saveCustomOnly(registries);
-   }
-
-   @Override
-   public Packet<ClientGamePacketListener> getUpdatePacket() {
-      return ClientboundBlockEntityDataPacket.create(this);
    }
 }

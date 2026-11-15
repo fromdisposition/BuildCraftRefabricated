@@ -18,10 +18,6 @@ public class BlockScannerExpanding implements Iterable<BlockPos> {
    private int searchY = -1;
    private int searchZ = -1;
 
-   public BlockScannerExpanding() {
-      this(64);
-   }
-
    /** @param maxRadius how far (in blocks, Chebyshev) the expanding cube walks before it stops. */
    public BlockScannerExpanding(int maxRadius) {
       this.maxRadius = maxRadius;

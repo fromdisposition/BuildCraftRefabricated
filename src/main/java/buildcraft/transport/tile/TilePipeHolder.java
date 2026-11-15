@@ -6,7 +6,6 @@
 
 package buildcraft.transport.tile;
 
-import buildcraft.lib.nbt.BcAuth;
 import buildcraft.api.core.BCLog;
 import buildcraft.api.core.InvalidInputDataException;
 import buildcraft.api.mj.IMjConnector;
@@ -14,6 +13,7 @@ import buildcraft.api.mj.IMjReceiver;
 import buildcraft.api.mj.IMjRedstoneReceiver;
 import buildcraft.api.mj.MjAPI;
 import buildcraft.api.tiles.IDebuggable;
+import buildcraft.api.transport.EnumWirePart;
 import buildcraft.api.transport.IWireEmitter;
 import buildcraft.api.transport.pipe.IFlowFluid;
 import buildcraft.api.transport.pipe.IItemPipe;
@@ -37,6 +37,7 @@ import buildcraft.transport.pipe.Pipe;
 import buildcraft.transport.pipe.PipeEventBus;
 import buildcraft.transport.pipe.behaviour.PipeBehaviourDaizuli;
 import buildcraft.transport.pipe.flow.PipeFlowInternalAccess;
+import buildcraft.transport.pipe.flow.PipeFlowItems;
 import buildcraft.transport.pipe.flow.PipeFlowRedstoneFlux;
 import buildcraft.transport.wire.SavedDataWireSystems;
 import buildcraft.transport.wire.WireManager;
@@ -49,7 +50,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
@@ -63,14 +63,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import buildcraft.lib.nbt.BcProfiler;
 import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -83,15 +81,13 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import buildcraft.lib.nbt.BcNbt;
 import buildcraft.lib.nbt.BcValueIn;
+import buildcraft.lib.nbt.BcOwnerNbt;
 import buildcraft.lib.nbt.BcValueOut;
-//? if >= 1.21.10 {
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
-//?}
+import buildcraft.lib.tile.BcBaseBlockEntity;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import team.reborn.energy.api.EnergyStorage;
 
-public class TilePipeHolder extends BlockEntity implements IPipeHolder, IDebuggable {
+public class TilePipeHolder extends BcBaseBlockEntity implements IPipeHolder, IDebuggable, Clearable {
    private static final Set<TilePipeHolder> GUI_VIEWER_HOLDERS = Collections.newSetFromMap(new WeakHashMap<>());
    private static final AtomicBoolean DISCONNECT_HOOK_REGISTERED = new AtomicBoolean();
    private static final Identifier ADVANCEMENT_PIPE_DREAM = Identifier.parse("buildcrafttransport:pipe_dream");
@@ -134,47 +130,9 @@ public class TilePipeHolder extends BlockEntity implements IPipeHolder, IDebugga
       super(BCTransportBlockEntities.PIPE_HOLDER, pos, state);
    }
 
-   //? if >= 1.21.10 {
    @Override
-   protected void saveAdditional(ValueOutput output) {
-      super.saveAdditional(output);
-      this.writeData(new BcValueOut(output));
-   }
-
-   @Override
-   public void loadAdditional(ValueInput input) {
-      super.loadAdditional(input);
-      this.readDataGuarded(new BcValueIn(input));
-   }
-   //?} else {
-   /*protected void saveAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-      super.saveAdditional(tag, registries);
-      this.writeData(new BcValueOut(tag, registries));
-   }
-
-   protected void loadAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-      super.loadAdditional(tag, registries);
-      this.readDataGuarded(new BcValueIn(tag, registries));
-   }
-   *///?}
-
-   /** A read exception must never escape loadAdditional: the tile would be discarded and the next save would overwrite the stored pipe with that empty state. Keep whatever was read and log loudly instead. */
-   private void readDataGuarded(BcValueIn input) {
-      try {
-         this.readData(input);
-      } catch (Exception e) {
-         BCLog.logger.error("[transport] Failed to read pipe data at " + this.worldPosition
-            + "; keeping the partially loaded state so the save is not overwritten with an empty tile", e);
-      }
-   }
-
    protected void writeData(BcValueOut output) {
-      if (this.owner != null && BcAuth.id(this.owner) != null) {
-         output.putString("ownerUUID", BcAuth.id(this.owner).toString());
-         if (BcAuth.name(this.owner) != null) {
-            output.putString("ownerName", BcAuth.name(this.owner));
-         }
-      }
+      BcOwnerNbt.write(output, this.owner);
 
       if (this.pipe != null) {
          output.store("pipe", CompoundTag.CODEC, this.pipe.writeToNbt());
@@ -206,15 +164,9 @@ public class TilePipeHolder extends BlockEntity implements IPipeHolder, IDebugga
       }
    }
 
+   @Override
    protected void readData(BcValueIn input) {
-      String ownerUuid = input.getStringOr("ownerUUID", "");
-      if (!ownerUuid.isEmpty()) {
-         try {
-            this.owner = new GameProfile(UUID.fromString(ownerUuid), input.getStringOr("ownerName", "Unknown"));
-         } catch (IllegalArgumentException e) {
-            this.owner = null;
-         }
-      }
+      this.owner = BcOwnerNbt.read(input, this.owner);
 
       input.read("pipe", CompoundTag.CODEC).ifPresent(pipeTag -> {
          try {
@@ -322,6 +274,14 @@ public class TilePipeHolder extends BlockEntity implements IPipeHolder, IDebugga
       }
    }
 
+   @Override
+   public void setLevel(Level level) {
+      super.setLevel(level);
+      if (level != null && this.pipe != null && this.pipe.flow instanceof PipeFlowItems flowItems) {
+         flowItems.anchorTimings(level.getGameTime());
+      }
+   }
+
    public void onLoad() {
       if (this.pipe != null) {
          this.pipe.onLoad();
@@ -397,6 +357,10 @@ public class TilePipeHolder extends BlockEntity implements IPipeHolder, IDebugga
    @Override
    public CompoundTag getUpdateTag(Provider registries) {
       CompoundTag tag = this.saveCustomOnly(registries);
+      if (tag.get("pipe") instanceof CompoundTag pipeTag && pipeTag.get("flow") instanceof CompoundTag flowTag) {
+         PipeFlowItems.limitItemsForClient(flowTag);
+      }
+
       CompoundTag plugsClient = new CompoundTag();
 
       for (Direction face : Direction.values()) {
@@ -413,6 +377,18 @@ public class TilePipeHolder extends BlockEntity implements IPipeHolder, IDebugga
          tag.put("plugsClient", plugsClient);
       }
 
+      int poweredWires = 0;
+
+      for (EnumWirePart part : this.wireManager.parts.keySet()) {
+         if (this.wireManager.isPowered(part)) {
+            poweredWires |= 1 << part.ordinal();
+         }
+      }
+
+      if (poweredWires != 0) {
+         tag.putInt("wiresPowered", poweredWires);
+      }
+
       return tag;
    }
 
@@ -421,6 +397,15 @@ public class TilePipeHolder extends BlockEntity implements IPipeHolder, IDebugga
    // "plugsClient" and leaving the pluggables themselves never created client-side.
 
    private void applyClientUpdateData(BcValueIn input) {
+      int poweredWires = input.getIntOr("wiresPowered", 0);
+      this.wireManager.poweredClient.clear();
+
+      for (EnumWirePart part : EnumWirePart.VALUES) {
+         if ((poweredWires & 1 << part.ordinal()) != 0) {
+            this.wireManager.poweredClient.add(part);
+         }
+      }
+
       input.read("plugsClient", CompoundTag.CODEC).ifPresent(plugsClient -> {
          for (Direction face : Direction.values()) {
             PipePluggable plug = this.pluggables[face.ordinal()];
@@ -429,12 +414,6 @@ public class TilePipeHolder extends BlockEntity implements IPipeHolder, IDebugga
             }
          }
       });
-   }
-
-   @Nullable
-   @Override
-   public Packet<ClientGamePacketListener> getUpdatePacket() {
-      return ClientboundBlockEntityDataPacket.create(this);
    }
 
    public void onPlacedBy(@Nullable LivingEntity placer, ItemStack stack) {
@@ -789,6 +768,13 @@ public class TilePipeHolder extends BlockEntity implements IPipeHolder, IDebugga
                }
             }
          }
+      }
+   }
+
+   @Override
+   public void clearContent() {
+      if (this.pipe != null && this.pipe.flow instanceof PipeFlowItems flowItems) {
+         flowItems.clearItems();
       }
    }
 

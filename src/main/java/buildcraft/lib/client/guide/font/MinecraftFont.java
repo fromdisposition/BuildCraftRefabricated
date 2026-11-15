@@ -7,6 +7,7 @@
 package buildcraft.lib.client.guide.font;
 
 import buildcraft.lib.gui.BCGraphics;
+import buildcraft.lib.gui.GuiIcon;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -20,12 +21,6 @@ import net.minecraft.util.FormattedCharSequence;
 
 public enum MinecraftFont implements IFontRenderer {
    INSTANCE;
-
-   private static BCGraphics currentGraphics;
-
-   public static void setGuiGraphics(BCGraphics graphics) {
-      currentGraphics = graphics;
-   }
 
    private static Font getFontRenderer() {
       return Minecraft.getInstance().font;
@@ -48,7 +43,8 @@ public enum MinecraftFont implements IFontRenderer {
 
    @Override
    public int drawString(String text, int x, int y, int colour, boolean shadow, boolean centered, float scale) {
-      if (currentGraphics == null) {
+      BCGraphics graphics = GuiIcon.getGuiGraphics();
+      if (graphics == null) {
          return (int)(this.getStringWidth(text) * scale);
       }
 
@@ -63,7 +59,7 @@ public enum MinecraftFont implements IFontRenderer {
          colour |= -16777216;
       }
 
-      currentGraphics.text(font, text, drawX, y, colour, shadow);
+      graphics.text(font, text, drawX, y, colour, shadow);
       return width;
    }
 

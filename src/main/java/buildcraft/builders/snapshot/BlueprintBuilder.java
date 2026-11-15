@@ -11,13 +11,11 @@ import buildcraft.lib.nbt.BcNbt;
 import buildcraft.lib.fluid.container.FluidContainers;
 import buildcraft.lib.fluid.identity.FluidIdentity;
 import buildcraft.lib.fabric.BcRegistryUtil;
-import net.minecraft.network.FriendlyByteBuf;
 import buildcraft.api.schematics.ISchematicBlock;
 import buildcraft.api.schematics.ISchematicEntity;
 import buildcraft.api.schematics.SchematicEntityContext;
 import buildcraft.lib.fluid.stack.FluidStack;
 import buildcraft.lib.misc.BlockUtil;
-import buildcraft.lib.misc.NBTUtilBC;
 import buildcraft.lib.misc.StackUtil;
 import com.mojang.authlib.GameProfile;
 import java.util.ArrayList;
@@ -31,18 +29,17 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
@@ -319,6 +316,21 @@ public class BlueprintBuilder extends SnapshotBuilder<ITileForBlueprintBuilder> 
          .forEach(fluidStack -> this.tile.getFluidTanks().insertMillibuckets(fluidStack, fluidStack.getAmount(), true));
    }
 
+   private void removeEntity(Entity entity) {
+      ServerLevel level = (ServerLevel)this.tile.getWorldBC();
+      ISchematicEntity schematic = SchematicEntityManager.getSchematicEntity(new SchematicEntityContext(level, BlockPos.ZERO, entity));
+      if (schematic != null) {
+         for (ItemStack stack : schematic.computeRequiredItems()) {
+            ItemStack remaining = this.tile.getInvResources().insert(stack.copy(), false, false);
+            if (!remaining.isEmpty()) {
+               Block.popResource(level, entity.blockPosition(), remaining);
+            }
+         }
+      }
+
+      entity.discard();
+   }
+
    @Override
    protected boolean isBlockCorrect(BlockPos blockPos) {
       if (this.getBuildingInfo() == null) {
@@ -410,7 +422,9 @@ public class BlueprintBuilder extends SnapshotBuilder<ITileForBlueprintBuilder> 
                }
             }
 
-            if (!foundClose && SchematicEntityManager.getSchematicEntity(new SchematicEntityContext(this.tile.getWorldBC(), BlockPos.ZERO, entity)) != null) {
+            if (!foundClose
+               && SchematicEntityManager.getSchematicEntity(new SchematicEntityContext(this.tile.getWorldBC(), BlockPos.ZERO, entity)) != null
+               && BlockUtil.canMachineAttack((ServerLevel)this.tile.getWorldBC(), entity, this.tile.getOwner())) {
                toKill.add(entity);
             }
          }
@@ -421,7 +435,7 @@ public class BlueprintBuilder extends SnapshotBuilder<ITileForBlueprintBuilder> 
             return false;
          }
 
-         toKill.forEach(Entity::discard);
+         toKill.forEach(this::removeEntity);
       }
 
       if (!super.tick()) {
@@ -480,39 +494,5 @@ public class BlueprintBuilder extends SnapshotBuilder<ITileForBlueprintBuilder> 
       all.addAll(this.remainingDisplayRequiredEntities);
       this.remainingDisplayRequired.clear();
       this.remainingDisplayRequired.addAll(StackUtil.mergeSameItems(all));
-   }
-
-   @Override
-   public void writeToByteBuf(FriendlyByteBuf buffer) {
-      super.writeToByteBuf(buffer);
-      buffer.writeInt(this.remainingDisplayRequired.size());
-      this.remainingDisplayRequired.forEach(stack -> {
-         CompoundTag tag = new CompoundTag();
-         if (!stack.isEmpty()) {
-            ItemStack.CODEC.encodeStart(NBTUtilBC.registryAwareOps(), stack.copyWithCount(1)).resultOrPartial().ifPresent(payload -> tag.put("stack", payload));
-         }
-
-         buffer.writeNbt(tag);
-         buffer.writeInt(stack.getCount());
-      });
-   }
-
-   @Override
-   public void readFromByteBuf(FriendlyByteBuf buffer) {
-      super.readFromByteBuf(buffer);
-      this.remainingDisplayRequired.clear();
-      IntStream.range(0, buffer.readInt())
-         .mapToObj(
-            i -> {
-               CompoundTag tag = buffer.readNbt();
-               Tag payload = tag == null ? null : tag.get("stack");
-               ItemStack stack = payload == null
-                  ? ItemStack.EMPTY
-                  : ItemStack.CODEC.parse(NBTUtilBC.registryAwareOps(), payload).resultOrPartial().orElse(ItemStack.EMPTY);
-               int count = buffer.readInt();
-               return stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(count);
-            }
-         )
-         .forEach(this.remainingDisplayRequired::add);
    }
 }

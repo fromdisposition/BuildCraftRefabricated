@@ -41,6 +41,10 @@ public enum ClientArchitectPreviews {
       this.cache.remove(pos.immutable());
    }
 
+   public void clear() {
+      this.cache.clear();
+   }
+
    private static boolean sameContent(Blueprint a, Blueprint b) {
       if (a.key != null && b.key != null) {
          byte[] ah = a.key.hash;

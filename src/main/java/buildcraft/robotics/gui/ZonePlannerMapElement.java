@@ -196,7 +196,7 @@ public class ZonePlannerMapElement implements IInteractionElement {
          }
       }
 
-      this.zoomIndex = Mth.clamp(this.zoomIndex, 0, levels.length - 1);
+      this.zoomIndex = Math.clamp(this.zoomIndex, 0, levels.length - 1);
       return levels[this.zoomIndex];
    }
 
@@ -410,7 +410,7 @@ public class ZonePlannerMapElement implements IInteractionElement {
       for (int layer = first; layer <= last; layer++) {
          ZonePlan plan = this.tile.layers[layer];
          if (plan != null) {
-            int colour = OVERLAY_ALPHA << 24 | DyeColor.byId(layer).getTextureDiffuseColor() & 0xFFFFFF;
+            int colour = OVERLAY_ALPHA << 24 | buildcraft.lib.misc.ColourUtil.getTextureDiffuseColor(DyeColor.byId(layer)) & 0xFFFFFF;
 
             for (int[] cell : plan.getAll()) {
                out.add(cell[0] + tilePos.getX());
@@ -603,7 +603,7 @@ public class ZonePlannerMapElement implements IInteractionElement {
                this.selStartBZ = this.blockZ(my);
                this.selEndBX = this.selStartBX;
                this.selEndBZ = this.selStartBZ;
-               this.selColourValue = button == 0 ? 0xFF000000 | DyeColor.byId(layer).getTextureDiffuseColor() & 0xFFFFFF : 0xFFFF5555;
+               this.selColourValue = button == 0 ? 0xFF000000 | buildcraft.lib.misc.ColourUtil.getTextureDiffuseColor(DyeColor.byId(layer)) & 0xFFFFFF : 0xFFFF5555;
             }
          } else {
             this.panning = true;
@@ -659,7 +659,7 @@ public class ZonePlannerMapElement implements IInteractionElement {
          return false;
       }
 
-      int next = Mth.clamp(this.zoomIndex + (amount > 0.0 ? 1 : -1), 0, this.levels().length - 1);
+      int next = Math.clamp(this.zoomIndex + (amount > 0.0 ? 1 : -1), 0, this.levels().length - 1);
       if (next == this.zoomIndex) {
          return true;
       }

@@ -18,7 +18,11 @@ public class SlotBase extends Slot {
    public final ItemHandlerSimple itemHandler;
 
    public SlotBase(ItemHandlerSimple itemHandler, int slotIndex, int posX, int posY) {
+      //? if >= 26.4 {
+      /*super(new SlotBase.DummyContainer(itemHandler), slotIndex, posX, posY, Slot.Section.CONTAINER);
+      *///?} else {
       super(new SlotBase.DummyContainer(itemHandler), slotIndex, posX, posY);
+      //?}
       this.handlerIndex = slotIndex;
       this.itemHandler = itemHandler;
    }

@@ -23,8 +23,6 @@ import buildcraft.lib.fabric.transfer.BcTransfers;
 import buildcraft.lib.fluid.registry.FluidSmoother;
 import buildcraft.lib.fluid.stack.FluidStack;
 import buildcraft.lib.misc.BlockDropsUtil;
-import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
-import net.minecraft.server.level.ServerLevel;
 import buildcraft.lib.tile.ItemHandlerSimple;
 import buildcraft.lib.fabric.transfer.NeighborTransfers;
 import java.util.ArrayDeque;
@@ -37,15 +35,13 @@ import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -55,13 +51,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import buildcraft.lib.nbt.BcValueIn;
 import buildcraft.lib.nbt.BcValueOut;
-//? if >= 1.21.10 {
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
-//?}
+import buildcraft.lib.misc.MessageUtil;
+import buildcraft.lib.tile.BcBaseBlockEntity;
 import net.minecraft.world.phys.Vec3;
 
-public class TileHeatExchange extends BlockEntity implements MenuProvider, BlockEntityExtendedMenu, IDebuggable {
+public class TileHeatExchange extends BcBaseBlockEntity implements MenuProvider, BlockEntityExtendedMenu, IDebuggable, Clearable {
    public static final int MAX_CHAIN_LENGTH = 5;
    private static final int[] FLUID_MULT = new int[]{5, 10, 20};
    protected TileHeatExchange.ExchangeSection section;
@@ -70,6 +64,16 @@ public class TileHeatExchange extends BlockEntity implements MenuProvider, Block
 
    public TileHeatExchange(BlockPos pos, BlockState state) {
       super(BCFactoryBlockEntities.HEAT_EXCHANGE, pos, state);
+   }
+
+   @Override
+   public void clearContent() {
+      ItemHandlerSimple slots = this.getContainerSlots();
+      if (slots != null) {
+         for (int slot = 0; slot < slots.getSlots(); slot++) {
+            slots.setStackInSlot(slot, ItemStack.EMPTY);
+         }
+      }
    }
 
    @Nullable
@@ -420,28 +424,17 @@ public class TileHeatExchange extends BlockEntity implements MenuProvider, Block
    private void syncToClient() {
       if (this.level != null && !this.level.isClientSide()) {
          this.setChanged();
-         if (this.level instanceof ServerLevel level) {
-            Packet<?> packet = this.getUpdatePacket();
-            if (packet != null) {
-               for (ServerPlayer player : PlayerLookup.tracking(level, this.getBlockPos())) {
-                  player.connection.send(packet);
-               }
-            }
-         }
+         MessageUtil.sendUpdateToTrackingPlayers(this);
       }
    }
 
-   //? if >= 1.21.10 {
    @Override
-   //?}
    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
       if (this.level != null && !this.level.isClientSide()) {
          this.dropContents(pos);
       }
 
-      //? if >= 1.21.10 {
       super.preRemoveSideEffects(pos, state);
-      //?}
    }
 
    private void dropContents(BlockPos pos) {
@@ -513,30 +506,7 @@ public class TileHeatExchange extends BlockEntity implements MenuProvider, Block
       return new ContainerHeatExchange(containerId, playerInv, this.findStart());
    }
 
-   //? if >= 1.21.10 {
    @Override
-   protected void saveAdditional(ValueOutput output) {
-      super.saveAdditional(output);
-      this.writeData(new BcValueOut(output));
-   }
-
-   @Override
-   public void loadAdditional(ValueInput input) {
-      super.loadAdditional(input);
-      buildcraft.lib.tile.BcBlockEntity.guardTileRead(this, () -> this.readData(new BcValueIn(input)));
-   }
-   //?} else {
-   /*protected void saveAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-      super.saveAdditional(tag, registries);
-      this.writeData(new BcValueOut(tag, registries));
-   }
-
-   protected void loadAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-      super.loadAdditional(tag, registries);
-      buildcraft.lib.tile.BcBlockEntity.guardTileRead(this, () -> this.readData(new BcValueIn(tag, registries)));
-   }
-   *///?}
-
    protected void writeData(BcValueOut output) {
       if (this.section != null) {
          output.putBoolean("hasSection", true);
@@ -562,6 +532,7 @@ public class TileHeatExchange extends BlockEntity implements MenuProvider, Block
       }
    }
 
+   @Override
    protected void readData(BcValueIn input) {
       CompoundTag containerSlotsNbt = input.read("containerSlots", CompoundTag.CODEC).orElseGet(CompoundTag::new);
       if (input.getBooleanOr("hasSection", false)) {
@@ -606,16 +577,6 @@ public class TileHeatExchange extends BlockEntity implements MenuProvider, Block
       }
 
       this.checkNeighbours = true;
-   }
-
-   @Override
-   public CompoundTag getUpdateTag(Provider registries) {
-      return this.saveCustomOnly(registries);
-   }
-
-   @Override
-   public Packet<ClientGamePacketListener> getUpdatePacket() {
-      return ClientboundBlockEntityDataPacket.create(this);
    }
 
    public enum EnumProgressState {

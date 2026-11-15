@@ -19,7 +19,11 @@ public class SlotDisplay extends Slot {
    private final int displayIndex;
 
    public SlotDisplay(IntFunction<ItemStack> getter, int displayIndex, int x, int y) {
+      //? if >= 26.4 {
+      /*super(EMPTY_INVENTORY, displayIndex, x, y, Slot.Section.CONTAINER);
+      *///?} else {
       super(EMPTY_INVENTORY, displayIndex, x, y);
+      //?}
       this.getter = getter;
       this.displayIndex = displayIndex;
    }

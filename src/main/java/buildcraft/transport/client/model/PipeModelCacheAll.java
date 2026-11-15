@@ -7,6 +7,7 @@
 package buildcraft.transport.client.model;
 
 import buildcraft.transport.client.render.PipeBehaviourRendererStripes;
+import buildcraft.transport.client.render.PipeItemColourQuads;
 import buildcraft.transport.client.render.PipeWireRenderer;
 
 public final class PipeModelCacheAll {
@@ -14,10 +15,14 @@ public final class PipeModelCacheAll {
    }
 
    public static void clearAll() {
-      PipeMutableQuadCache.clearCaches();
       PipeBaseModelGenStandard.clearSpriteCaches();
+      PipeMutableQuadCache.clear();
+      PipePluggableQuadCache.clear();
       PipeWireRenderer.clearCaches();
       PipeBehaviourRendererStripes.clearCaches();
-      PipePluggableQuadCache.clearCaches();
+      PipeItemColourQuads.clearCaches();
+      //? if >= 1.21.10 {
+      PipeItemModel.clearCaches();
+      //?}
    }
 }

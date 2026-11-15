@@ -12,7 +12,6 @@ import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.Level;
 
 public class VolumeSavedData extends MarkerSavedDataBase<VolumeConnection> {
-   public static final String ID = "buildcraft_marker_volume";
    private static final Codec<VolumeSavedData> CODEC = MarkerSavedDataBase.codec(VolumeSavedData::new);
    public static final BcSavedDataType<VolumeSavedData> TYPE = new BcSavedDataType<>(
       "buildcraftcore", "marker_volume", VolumeSavedData::new, CODEC, DataFixTypes.LEVEL

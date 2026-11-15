@@ -1,13 +1,9 @@
-plugins {
-    id("dev.kikugie.stonecutter")
-}
-
 stonecutter active "26.3" /* [SC] DO NOT EDIT */
 
 stonecutter parameters {
     replacements {
-        // Canonical source uses the newest node's names. Rules apply in both directions, so a rule's older name
-        // must never occur natively in canonical source.
+        // Canonical source uses the active node's (26.3) names. Rules apply in both directions, so a rule's
+        // non-canonical name must never occur natively in canonical source.
         string(current.parsed < "26.1") {
             replace("net.minecraft.util.valueproviders.IntProviders.codec(", "net.minecraft.util.valueproviders.IntProvider.codec(")
             replace("net.minecraft.client.renderer.block.dispatch.BlockStateModelPart", "net.minecraft.client.renderer.block.model.BlockModelPart")
@@ -121,6 +117,27 @@ stonecutter parameters {
                 "emitter.shadeDirectionOverride(net.minecraft.core.Direction.UP);",
                 "emitter.diffuseShade(false);"
             )
+        }
+        string(current.parsed >= "26.4") {
+            replace("net.minecraft.world.level.block.SoundType;", "net.minecraft.world.level.block.sounds.BlockSoundSets;")
+            replace(".sound(SoundType.", ".sound(BlockSoundSets.")
+            replace("net.minecraft.client.renderer.RenderPipelines", "net.minecraft.client.renderer.pipeline.RenderPipelines")
+            replace("RenderPipelines.GUI_TEXTURED", "GuiPipeline.TEXTURED")
+            replace("MenuScreens.register(", "MenuScreens.register(buildcraft.lib.client.BCClientRegistries.MENU_SCREEN, ")
+            replace(
+                "BlockEntityRenderers.register(",
+                "BlockEntityRenderers.register(buildcraft.lib.client.BCClientRegistries.BLOCK_ENTITY_RENDERER, "
+            )
+            replace("EntityRenderers.register(", "EntityRenderers.register(buildcraft.lib.client.BCClientRegistries.ENTITY_RENDERER, ")
+            replace("getUpdateTag(Provider registries)", "getUpdateTag(net.minecraft.core.HolderGetter.Provider registries)")
+            replace("forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F)", "forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F, 0.25F)")
+            replace("context.biomeResolver()", "context.noiseBiomeResolver()")
+            replace("LevelRenderEvents.AfterTranslucentFeatures;", "LevelRenderEvents.CollectSubmits;")
+            replace("LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES", "LevelRenderEvents.COLLECT_SUBMITS")
+            replace("(AfterTranslucentFeatures)", "(CollectSubmits)")
+            replace("rendering.v1.level.LevelRenderContext;", "rendering.v1.level.LevelSubmitContext;")
+            replace("beforeBlockOutline(LevelRenderContext context,", "beforeBlockOutline(LevelSubmitContext context,")
+            replace("this.isHoveredOrFocused()", "this.isHighlighted()")
         }
         string(current.parsed >= "26.2") {
             replace(

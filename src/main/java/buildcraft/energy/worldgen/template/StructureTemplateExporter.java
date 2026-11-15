@@ -83,8 +83,12 @@ public final class StructureTemplateExporter {
       tag.put("blocks", blockList);
       tag.put("entities", new ListTag());
 
+      //? if >= 26.4 {
+      /*StructureTemplate template = StructureTemplate.load(blocks, tag);
+      *///?} else {
       StructureTemplate template = new StructureTemplate();
       template.load(blocks, tag);
+      //?}
       // Write through the datagen CachedOutput so the file is registered in its manifest; writing straight to disk
       // (NbtIo/StructureTemplateManager.save) works but CachedOutput then prunes it as an untracked stale file.
       ByteArrayOutputStream out = new ByteArrayOutputStream();

@@ -303,10 +303,10 @@ public class MutableQuad {
       ^///?}
       *///?}
       //? if >= 1.21.11 {
-      readVertexFromBaked(this.vertex_0, quad.position0(), quad.packedUV0());
-      readVertexFromBaked(this.vertex_1, quad.position1(), quad.packedUV1());
-      readVertexFromBaked(this.vertex_2, quad.position2(), quad.packedUV2());
-      readVertexFromBaked(this.vertex_3, quad.position3(), quad.packedUV3());
+      readVertexFromBaked(this.vertex_0, quad.position0(), UVPair.unpackU(quad.packedUV0()), UVPair.unpackV(quad.packedUV0()));
+      readVertexFromBaked(this.vertex_1, quad.position1(), UVPair.unpackU(quad.packedUV1()), UVPair.unpackV(quad.packedUV1()));
+      readVertexFromBaked(this.vertex_2, quad.position2(), UVPair.unpackU(quad.packedUV2()), UVPair.unpackV(quad.packedUV2()));
+      readVertexFromBaked(this.vertex_3, quad.position3(), UVPair.unpackU(quad.packedUV3()), UVPair.unpackV(quad.packedUV3()));
       //?} else {
       /*//? if >= 1.21.10 {
       int[] data = quad.vertices();
@@ -321,9 +321,9 @@ public class MutableQuad {
       return this;
    }
 
-   private static void readVertexFromBaked(MutableVertex v, Vector3fc pos, long packedUV) {
+   private static void readVertexFromBaked(MutableVertex v, Vector3fc pos, float u, float vCoord) {
       v.positionf(pos.x(), pos.y(), pos.z());
-      v.texf(Float.intBitsToFloat((int)(packedUV >> 32)), Float.intBitsToFloat((int)packedUV));
+      v.texf(u, vCoord);
    }
 
    private static void readVertexFromBakedArray(MutableVertex v, int[] data, int o) {

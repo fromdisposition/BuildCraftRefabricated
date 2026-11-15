@@ -7,13 +7,14 @@
 package buildcraft.transport.net;
 
 import buildcraft.lib.net.BcPayloadBuffers;
-import buildcraft.lib.fabric.BcRegistryUtil;
 import buildcraft.api.core.BCLog;
 import buildcraft.api.transport.pipe.IPipe;
 import buildcraft.api.transport.pipe.IPipeHolder;
 import buildcraft.fabric.network.BCPayloadContext;
 import buildcraft.lib.net.BCPacketLimits;
 import buildcraft.transport.pipe.flow.PipeFlowItems;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -23,14 +24,13 @@ import java.util.Map.Entry;
 import org.jspecify.annotations.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
@@ -84,8 +84,21 @@ public class MessageMultiPipeItem implements CustomPacketPayload {
       return TYPE;
    }
 
-   public void append(BlockPos pos, ItemStack stack, int stackCount, boolean toCenter, Direction side, @Nullable DyeColor colour, int timeToDest) {
+   public static int encodedSize(ItemStack stack, RegistryAccess registries) {
+      ByteBuf raw = Unpooled.buffer(64, BCPacketLimits.MAX_DISPLAY_STACK_BYTES);
+      try {
+         ItemStack.OPTIONAL_STREAM_CODEC.encode(new RegistryFriendlyByteBuf(raw, registries), stack);
+         return raw.writerIndex();
+      } catch (RuntimeException e) {
+         return -1;
+      } finally {
+         raw.release();
+      }
+   }
+
+   public void append(BlockPos pos, ItemStack stack, int stackBytes, int stackCount, boolean toCenter, Direction side, @Nullable DyeColor colour, int timeToDest) {
       MessageMultiPipeItem.TravellingItemData data = new MessageMultiPipeItem.TravellingItemData(stack, stackCount, toCenter, side, colour, timeToDest);
+      data.stackBytes = stackBytes;
       int entryBytes = data.estimateBytes();
       if (this.estimatedBytes + entryBytes > BCPacketLimits.MAX_PIPE_ITEM_PACKET_BYTES) {
          BCLog.logger.warn("[transport.net] Dropping pipe item visual: packet byte budget exceeded");
@@ -133,6 +146,7 @@ public class MessageMultiPipeItem implements CustomPacketPayload {
       @Nullable
       public final DyeColor colour;
       public final int timeToDest;
+      int stackBytes = 96;
 
       public TravellingItemData(ItemStack stack, int stackCount, boolean toCenter, Direction side, @Nullable DyeColor colour, int timeToDest) {
          this.stack = stack;
@@ -143,29 +157,13 @@ public class MessageMultiPipeItem implements CustomPacketPayload {
          this.timeToDest = timeToDest;
       }
 
-      private boolean useCompactStack() {
-         return !this.stack.isEmpty() && this.stack.getComponents().isEmpty();
-      }
-
       int estimateBytes() {
-         if (!this.useCompactStack()) {
-            return 96;
-         }
-
-         Identifier id = BuiltInRegistries.ITEM.getKey(this.stack.getItem());
-         return 16 + id.toString().length() * 3;
+         return 16 + this.stackBytes;
       }
 
       void toBuffer(RegistryFriendlyByteBuf buf) {
-         boolean compact = this.useCompactStack();
-         buf.writeBoolean(compact);
-         if (compact) {
-            Identifier id = BuiltInRegistries.ITEM.getKey(this.stack.getItem());
-            buf.writeUtf(id.toString());
-         } else {
-            ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, this.stack);
-         }
-
+         buf.writeBoolean(false);
+         ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, this.stack);
          buf.writeVarInt(this.stackCount);
          buf.writeBoolean(this.toCenter);
          BcPayloadBuffers.writeEnum(buf, this.side);
@@ -174,15 +172,8 @@ public class MessageMultiPipeItem implements CustomPacketPayload {
       }
 
       static MessageMultiPipeItem.TravellingItemData fromBuffer(RegistryFriendlyByteBuf buf) {
-         boolean compact = buf.readBoolean();
-         ItemStack stack;
-         if (compact) {
-            Identifier id = Identifier.parse(buf.readUtf());
-            Item item = BcRegistryUtil.getItem(id);
-            stack = item == null ? ItemStack.EMPTY : new ItemStack(item);
-         } else {
-            stack = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
-         }
+         buf.readBoolean(); // former "compact stack" flag, never set
+         ItemStack stack = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
 
          int stackCount = buf.readVarInt();
          boolean toCenter = buf.readBoolean();

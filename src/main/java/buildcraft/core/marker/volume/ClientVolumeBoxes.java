@@ -63,6 +63,10 @@ public enum ClientVolumeBoxes implements ClientStateMirror {
       notifyAddedAddons(added, Set.of());
    }
 
+   public void clear() {
+      this.volumeBoxes.clear();
+   }
+
    private static void notifyAddedAddons(List<VolumeBox> boxes, Set<UUID> previousIds) {
       for (VolumeBox vb : boxes) {
          if (!previousIds.contains(vb.id)) {

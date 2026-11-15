@@ -27,6 +27,7 @@ import buildcraft.builders.container.ContainerFiller;
 import buildcraft.builders.filler.FillerType;
 import buildcraft.builders.filler.FillerUtil;
 import buildcraft.builders.snapshot.ITileForTemplateBuilder;
+import buildcraft.builders.snapshot.Snapshot;
 import buildcraft.builders.snapshot.SnapshotBuilder;
 import buildcraft.builders.snapshot.Template;
 import buildcraft.builders.snapshot.TemplateBuilder;
@@ -67,9 +68,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
@@ -88,6 +86,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import buildcraft.lib.nbt.BcValueIn;
 import buildcraft.lib.nbt.BcValueOut;
+import buildcraft.lib.nbt.BcBoxNbt;
 import net.minecraft.world.phys.Vec3;
 
 public class TileFiller
@@ -207,7 +206,7 @@ public class TileFiller
    @Nullable
    @Override
    public Set<ChunkPos> getChunksToLoad() {
-      if (!this.box.isInitialized()) {
+      if (!this.box.isInitialized() || !Snapshot.isValidSize(this.box.size())) {
          return null;
       }
 
@@ -384,19 +383,7 @@ public class TileFiller
          output.putString("addonSlot", this.pendingAddonSlot.name());
       }
 
-      if (this.box.isInitialized()) {
-         output.putBoolean("box_initialized", true);
-         BlockPos bMin = this.box.min();
-         BlockPos bMax = this.box.max();
-         output.putInt("box_minX", bMin.getX());
-         output.putInt("box_minY", bMin.getY());
-         output.putInt("box_minZ", bMin.getZ());
-         output.putInt("box_maxX", bMax.getX());
-         output.putInt("box_maxY", bMax.getY());
-         output.putInt("box_maxZ", bMax.getZ());
-      } else {
-         output.putBoolean("box_initialized", false);
-      }
+      BcBoxNbt.write(output, this.box, "box_initialized", "box_");
 
       output.store("patternStatement", CompoundTag.CODEC, this.patternStatement.writeToNbt());
       output.store("items", CompoundTag.CODEC, this.itemManager.serializeNBT());
@@ -443,17 +430,7 @@ public class TileFiller
          }
       }
 
-      if (input.getBooleanOr("box_initialized", false)) {
-         int minX = input.getIntOr("box_minX", 0);
-         int minY = input.getIntOr("box_minY", 0);
-         int minZ = input.getIntOr("box_minZ", 0);
-         int maxX = input.getIntOr("box_maxX", 0);
-         int maxY = input.getIntOr("box_maxY", 0);
-         int maxZ = input.getIntOr("box_maxZ", 0);
-         this.box.reset();
-         this.box.setMin(new BlockPos(minX, minY, minZ));
-         this.box.setMax(new BlockPos(maxX, maxY, maxZ));
-      }
+      BcBoxNbt.read(input, this.box, "box_initialized", "box_");
 
       input.read("patternStatement", CompoundTag.CODEC).ifPresent(this.patternStatement::readFromNbt);
       input.read("items", CompoundTag.CODEC).ifPresent(this.itemManager::deserializeNBT);
@@ -515,11 +492,6 @@ public class TileFiller
 
       tag.remove("items");
       return tag;
-   }
-
-   @Override
-   public Packet<ClientGamePacketListener> getUpdatePacket() {
-      return ClientboundBlockEntityDataPacket.create(this);
    }
 
    @Override

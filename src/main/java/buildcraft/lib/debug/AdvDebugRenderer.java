@@ -6,9 +6,12 @@
 
 package buildcraft.lib.debug;
 
+import buildcraft.api.core.BCLog;
+import buildcraft.builders.client.render.AdvDebuggerQuarry;
+import buildcraft.builders.tile.TileQuarry;
+import buildcraft.silicon.client.render.AdvDebuggerLaser;
+import buildcraft.silicon.tile.TileLaser;
 import com.mojang.blaze3d.vertex.PoseStack;
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
 //? if >= 26.1 {
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.AfterTranslucentFeatures;
@@ -27,48 +30,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 
 public final class AdvDebugRenderer {
-   private static boolean lookupsResolved;
-   private static Class<?> quarryClass;
-   private static Class<?> laserClass;
-   private static MethodHandle quarryRender;
-   private static MethodHandle laserRender;
+   private static boolean loggedFailure;
 
    private AdvDebugRenderer() {
-   }
-
-   private static void resolveLookups() {
-      if (lookupsResolved) {
-         return;
-      }
-
-      lookupsResolved = true;
-      MethodHandles.Lookup lookup = MethodHandles.publicLookup();
-
-      try {
-         quarryClass = Class.forName("buildcraft.builders.tile.TileQuarry");
-         Class<?> renderer = Class.forName("buildcraft.builders.client.render.AdvDebuggerQuarry");
-         //? if >= 26.2 {
-         quarryRender = lookup.unreflect(renderer.getMethod("render", quarryClass, PoseStack.class, Vec3.class));
-         //?} else {
-         /*quarryRender = lookup.unreflect(renderer.getMethod("render", quarryClass, PoseStack.class, BufferSource.class, Vec3.class));
-         *///?}
-      } catch (ReflectiveOperationException ignored) {
-         quarryClass = null;
-         quarryRender = null;
-      }
-
-      try {
-         laserClass = Class.forName("buildcraft.silicon.tile.TileLaser");
-         Class<?> renderer = Class.forName("buildcraft.silicon.client.render.AdvDebuggerLaser");
-         //? if >= 26.2 {
-         laserRender = lookup.unreflect(renderer.getMethod("render", laserClass, PoseStack.class, Vec3.class));
-         //?} else {
-         /*laserRender = lookup.unreflect(renderer.getMethod("render", laserClass, PoseStack.class, BufferSource.class, Vec3.class));
-         *///?}
-      } catch (ReflectiveOperationException ignored) {
-         laserClass = null;
-         laserRender = null;
-      }
    }
 
    public static void register() {
@@ -105,23 +69,26 @@ public final class AdvDebugRenderer {
    }
 
    private static void renderOptionalOverlay(BlockEntity be, PoseStack poseStack, Vec3 cameraPos) {
-      resolveLookups();
       try {
          //? if >= 26.2 {
-         if (quarryRender != null && quarryClass != null && quarryClass.isInstance(be)) {
-            quarryRender.invoke(be, poseStack, cameraPos);
-         } else if (laserRender != null && laserClass != null && laserClass.isInstance(be)) {
-            laserRender.invoke(be, poseStack, cameraPos);
+         if (be instanceof TileQuarry quarry) {
+            AdvDebuggerQuarry.render(quarry, poseStack, cameraPos);
+         } else if (be instanceof TileLaser laser) {
+            AdvDebuggerLaser.render(laser, poseStack, cameraPos);
          }
          //?} else {
          /*BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
-         if (quarryRender != null && quarryClass != null && quarryClass.isInstance(be)) {
-            quarryRender.invoke(be, poseStack, buffers, cameraPos);
-         } else if (laserRender != null && laserClass != null && laserClass.isInstance(be)) {
-            laserRender.invoke(be, poseStack, buffers, cameraPos);
+         if (be instanceof TileQuarry quarry) {
+            AdvDebuggerQuarry.render(quarry, poseStack, buffers, cameraPos);
+         } else if (be instanceof TileLaser laser) {
+            AdvDebuggerLaser.render(laser, poseStack, buffers, cameraPos);
          }
          *///?}
-      } catch (Throwable ignored) {
+      } catch (Throwable t) {
+         if (!loggedFailure) {
+            loggedFailure = true;
+            BCLog.logger.warn("[lib.debug] Advanced debugger overlay failed to render; further failures are not logged", t);
+         }
       }
    }
 }

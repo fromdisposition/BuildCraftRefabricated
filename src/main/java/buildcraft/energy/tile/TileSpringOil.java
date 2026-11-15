@@ -16,16 +16,12 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import buildcraft.lib.nbt.BcValueIn;
 import buildcraft.lib.nbt.BcValueOut;
-//? if >= 1.21.10 {
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
-//?}
+import buildcraft.lib.tile.BcBaseBlockEntity;
 
-public class TileSpringOil extends BlockEntity implements ITileOilSpring {
+public class TileSpringOil extends BcBaseBlockEntity implements ITileOilSpring {
    private static final Identifier ADVANCEMENT = Identifier.parse("buildcraftfactory:black_gold");
    private final Map<GameProfile, TileSpringOil.PlayerPumpInfo> pumpProgress = new ConcurrentHashMap<>();
    public int totalSources;
@@ -46,30 +42,12 @@ public class TileSpringOil extends BlockEntity implements ITileOilSpring {
       }
    }
 
-   //? if >= 1.21.10 {
    @Override
-   public void loadAdditional(ValueInput input) {
-      super.loadAdditional(input);
-      buildcraft.lib.tile.BcBlockEntity.guardTileRead(this, () -> this.readData(new BcValueIn(input)));
+   protected boolean sendsUpdateTag() {
+      return false;
    }
 
    @Override
-   protected void saveAdditional(ValueOutput output) {
-      super.saveAdditional(output);
-      this.writeData(new BcValueOut(output));
-   }
-   //?} else {
-   /*public void loadAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-      super.loadAdditional(tag, registries);
-      buildcraft.lib.tile.BcBlockEntity.guardTileRead(this, () -> this.readData(new BcValueIn(tag, registries)));
-   }
-
-   protected void saveAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-      super.saveAdditional(tag, registries);
-      this.writeData(new BcValueOut(tag, registries));
-   }
-   *///?}
-
    protected void readData(BcValueIn input) {
       this.totalSources = input.getIntOr("totalSources", 0);
       // Cap: the count is one entry per player that ever pumped this spring; anything huge is corrupt data.
@@ -102,6 +80,7 @@ public class TileSpringOil extends BlockEntity implements ITileOilSpring {
       }
    }
 
+   @Override
    protected void writeData(BcValueOut output) {
       output.putInt("totalSources", this.totalSources);
       output.putInt("pumpCount", this.pumpProgress.size());

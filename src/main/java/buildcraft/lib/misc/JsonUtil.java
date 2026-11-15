@@ -254,9 +254,6 @@ public class JsonUtil {
          });
    }
 
-   public static GsonBuilder registerTypeAdaptors(GsonBuilder builder) {
-      return registerNbtSerializersDeserializers(builder);
-   }
    public static float[] getSubAsFloatArray(JsonObject obj, String member) {
       if (!obj.has(member)) {
          throw new JsonSyntaxException("Required member '" + member + "' in '" + obj + "'");

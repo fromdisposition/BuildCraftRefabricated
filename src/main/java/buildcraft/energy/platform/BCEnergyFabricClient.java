@@ -47,7 +47,12 @@ public final class BCEnergyFabricClient {
          Material flowMaterial = new Material(BcFluidTintUtil.bakedFlowSpriteId(entry.name()));
          Material underwaterMaterial = new Material(Identifier.fromNamespaceAndPath("buildcraftenergy", "block/fluids/underwater/" + entry.name()));
          Unbaked model = new Unbaked(stillMaterial, flowMaterial, underwaterMaterial, BlockTintSources.constant(-1));
+         //? if >= 26.4 {
+         /*// One Fluid per oil on 26.4+, so there is no separate flowing variant to register.
+         FluidRenderingRegistry.register(entry.still(), model);
+         *///?} else {
          FluidRenderingRegistry.register(entry.still(), entry.flowing(), model);
+         //?}
          FluidRenderingRegistry.setBlockTransparency(entry.block(), true);
          //?} else {
          /*// 1.21.x renders fluids via Fabric's FluidRenderHandlerRegistry; BC's pre-baked still/flow
@@ -66,7 +71,9 @@ public final class BCEnergyFabricClient {
             }
          };
          FluidVariantRendering.register(entry.still(), whiteTint);
-         FluidVariantRendering.register(entry.flowing(), whiteTint);
+         if (entry.flowing() != entry.still()) {
+            FluidVariantRendering.register(entry.flowing(), whiteTint);
+         }
       }
 
       MenuScreens.register(BCEnergyMenuTypes.ENGINE_STONE, GuiEngineStone_BC8::new);

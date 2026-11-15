@@ -11,7 +11,11 @@ import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.Heightmap;
+//? if >= 26.4 {
+/*import net.minecraft.world.level.levelgen.VerticalAnchor;
+*///?} else {
 import net.minecraft.world.level.levelgen.WorldGenerationContext;
+//?}
 import net.minecraft.world.level.levelgen.heightproviders.HeightProvider;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureType;
@@ -139,7 +143,7 @@ public final class OilDepositStructure extends Structure {
       int maxH = Integer.MIN_VALUE;
       for (int dx = -r; dx <= r; dx += r) {
          for (int dz = -r; dz <= r; dz += r) {
-            int h = context.chunkGenerator().getBaseHeight(cx + dx, cz + dz, Heightmap.Types.WORLD_SURFACE_WG, context.heightAccessor(), context.randomState());
+            int h = context.chunkGenerator().getFirstFreeHeight(cx + dx, cz + dz, Heightmap.Types.WORLD_SURFACE_WG, context.heightAccessor(), context.randomState());
             minH = Math.min(minH, h);
             maxH = Math.max(maxH, h);
          }
@@ -147,7 +151,11 @@ public final class OilDepositStructure extends Structure {
       if (maxH - minH > OilStructureDefaults.MAX_SURFACE_SLOPE) {
          return Optional.empty();
       }
+      //? if >= 26.4 {
+      /*int height = this.startHeight.sample(context.random(), VerticalAnchor.Context.from(context.chunkGenerator(), context.heightAccessor()));
+      *///?} else {
       int height = this.startHeight.sample(context.random(), new WorldGenerationContext(context.chunkGenerator(), context.heightAccessor()));
+      //?}
       // With start_jigsaw_name the placer aligns the template's centre anchor onto this pos, so the start
       // IS the oil column position: the chunk middle, matching locate_offset (8,0,8).
       BlockPos startPos = new BlockPos(chunkPos.getMiddleBlockX(), height, chunkPos.getMiddleBlockZ());

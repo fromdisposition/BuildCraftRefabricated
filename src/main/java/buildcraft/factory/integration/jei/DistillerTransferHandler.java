@@ -60,7 +60,7 @@ public class DistillerTransferHandler implements IRecipeTransferHandler<Containe
       boolean doTransfer
    ) {
       FluidStack in = recipe.in();
-      Item bucket = in != null && !in.isEmpty() ? in.getFluid().getBucket() : Items.AIR;
+      Item bucket = in != null && !in.isEmpty() ? buildcraft.lib.fluid.FluidCompat.bucket(in.getFluid()) : Items.AIR;
       if (bucket != Items.AIR && RecipeTransferUtil.countMatching(player.getInventory(), new ItemStack(bucket)) >= 1) {
          if (doTransfer) {
             BucketRecipeTransfer.sendSingle(container, 0, bucket);

@@ -6,19 +6,10 @@
 
 package buildcraft.lib.client.fluid;
 
-import buildcraft.lib.client.render.tile.BcBerRenderUtil;
+import buildcraft.lib.client.render.GeometrySink;
 import buildcraft.lib.fluid.registry.FluidSmoother;
 import buildcraft.lib.fluid.stack.FluidStack;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.PoseStack.Pose;
-//? if >= 1.21.10 {
-import net.minecraft.client.renderer.SubmitNodeCollector;
-//?}
-//? if >= 26.2 {
-//?} else {
-/*import net.minecraft.client.renderer.MultiBufferSource;
-*///?}
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 
@@ -26,35 +17,8 @@ public final class BcFluidBerHelper {
    private BcFluidBerHelper() {
    }
 
-   //? if >= 26.2 {
-   //?} else {
-   /*public static void renderSmoothedFluid(
-      FluidSmoother smoother, BcFluidBerHelper.TankBounds bounds, PoseStack poseStack, MultiBufferSource bufferSource, int light, float partialTicks
-   ) {
-      renderSmoothedFluidInternal(smoother, bounds, poseStack, light, partialTicks, (renderType, draw) -> {
-         VertexConsumer buffer = bufferSource.getBuffer(renderType);
-         draw.accept(poseStack.last(), buffer);
-      });
-   }
-   *///?}
-
-   //? if >= 1.21.10 {
    public static void renderSmoothedFluid(
-      FluidSmoother smoother, BcFluidBerHelper.TankBounds bounds, PoseStack poseStack, SubmitNodeCollector collector, int light, float partialTicks
-   ) {
-      renderSmoothedFluidInternal(smoother, bounds, poseStack, light, partialTicks, (renderType, draw) -> {
-         BcBerRenderUtil.submit(poseStack, collector, renderType, draw);
-      });
-   }
-   //?}
-
-   private static void renderSmoothedFluidInternal(
-      FluidSmoother smoother,
-      BcFluidBerHelper.TankBounds bounds,
-      PoseStack poseStack,
-      int light,
-      float partialTicks,
-      BcFluidBerHelper.FluidDraw submitter
+      FluidSmoother smoother, BcFluidBerHelper.TankBounds bounds, PoseStack poseStack, GeometrySink sink, int light, float partialTicks
    ) {
       FluidSmoother.FluidStackInterp interp = smoother.getFluidForRender(partialTicks);
       if (interp != null && !(interp.amount() <= 0.0)) {
@@ -63,40 +27,26 @@ public final class BcFluidBerHelper {
          if (capacity > 0) {
             BcFluidAppearance appearance = BcFluidAppearanceCache.get(fluid);
             if (appearance != null) {
-               float shrink = 0.015625F;
-               float minX = bounds.minX / 16.0F + shrink;
-               float minY = bounds.minY / 16.0F + shrink;
-               float minZ = bounds.minZ / 16.0F + shrink;
-               float maxX = bounds.maxX / 16.0F - shrink;
-               float maxY = bounds.maxY / 16.0F - shrink;
-               float maxZ = bounds.maxZ / 16.0F - shrink;
-               RenderType renderType = BcFluidAppearanceCache.renderType(appearance);
-               submitter.accept(renderType, (pose, buffer) -> BcFluidTankRenderer.renderFilledBox(
-                  pose,
-                  buffer,
-                  appearance.sprite(),
-                  minX,
-                  minY,
-                  minZ,
-                  maxX,
-                  maxY,
-                  maxZ,
-                  fluid,
-                  interp.amount(),
-                  capacity,
-                  true,
-                  true,
-                  light,
-                  OverlayTexture.NO_OVERLAY
-               ));
+               renderTankBox(bounds, appearance, fluid, interp.amount(), capacity, poseStack, sink, light);
             }
          }
       }
    }
 
-   @FunctionalInterface
-   private interface FluidDraw {
-      void accept(RenderType renderType, java.util.function.BiConsumer<Pose, VertexConsumer> draw);
+   public static void renderTankBox(
+      BcFluidBerHelper.TankBounds bounds, BcFluidAppearance appearance, FluidStack fluid, double amount, int capacity, PoseStack poseStack, GeometrySink sink, int light
+   ) {
+      float shrink = 0.015625F;
+      float minX = bounds.minX / 16.0F + shrink;
+      float minY = bounds.minY / 16.0F + shrink;
+      float minZ = bounds.minZ / 16.0F + shrink;
+      float maxX = bounds.maxX / 16.0F - shrink;
+      float maxY = bounds.maxY / 16.0F - shrink;
+      float maxZ = bounds.maxZ / 16.0F - shrink;
+      RenderType renderType = BcFluidAppearanceCache.renderType(appearance);
+      sink.submit(poseStack, renderType, (pose, buffer) -> BcFluidTankRenderer.renderFilledBox(
+         pose, buffer, appearance.sprite(), minX, minY, minZ, maxX, maxY, maxZ, fluid, amount, capacity, true, true, light, OverlayTexture.NO_OVERLAY
+      ));
    }
 
    public static final class TankBounds {

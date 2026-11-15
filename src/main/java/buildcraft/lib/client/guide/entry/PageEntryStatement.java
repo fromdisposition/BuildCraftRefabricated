@@ -6,7 +6,7 @@
 
 package buildcraft.lib.client.guide.entry;
 
-import buildcraft.api.registry.IScriptableRegistry;
+import buildcraft.lib.misc.OptionallyDisabled;
 import buildcraft.api.statements.IAction;
 import buildcraft.api.statements.IStatement;
 import buildcraft.api.statements.ITrigger;
@@ -108,7 +108,7 @@ public class PageEntryStatement extends PageValueType<IStatement> {
    }
 
    @Override
-   public IScriptableRegistry.OptionallyDisabled<PageEntry<IStatement>> deserialize(Identifier name, JsonObject json, JsonDeserializationContext ctx) {
+   public OptionallyDisabled<PageEntry<IStatement>> deserialize(Identifier name, JsonObject json, JsonDeserializationContext ctx) {
       if (!json.has("statement")) {
          throw new JsonSyntaxException("Missing 'statement' field in " + json);
       } else {
@@ -117,7 +117,7 @@ public class PageEntryStatement extends PageValueType<IStatement> {
          if (stmnt == null) {
             throw new JsonSyntaxException("Unknown statement '" + stmntName + "'");
          } else {
-            return new IScriptableRegistry.OptionallyDisabled<>(new PageEntry<>(this, name, json, stmnt));
+            return new OptionallyDisabled<>(new PageEntry<>(this, name, json, stmnt));
          }
       }
    }

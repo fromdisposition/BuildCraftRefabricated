@@ -75,14 +75,4 @@ public class BlockEngineFE extends BlockEngineBase_BC8 {
    private InteractionResult openGui(BlockState state, Level level, BlockPos pos, Player player) {
       return EngineBlockGui.open(level, pos, player, TileEngineRF.class);
    }
-
-   //? if < 1.21.10 {
-   /*@Override
-   protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-      if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof TileEngineRF tile) {
-         tile.preRemoveSideEffects(pos, state);
-      }
-      super.onRemove(state, level, pos, newState, movedByPiston);
-   }
-   *///?}
 }

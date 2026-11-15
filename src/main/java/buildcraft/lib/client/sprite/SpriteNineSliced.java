@@ -9,6 +9,7 @@ package buildcraft.lib.client.sprite;
 import buildcraft.api.core.render.ISprite;
 import buildcraft.lib.gui.GuiIcon;
 import buildcraft.lib.gui.pos.IGuiArea;
+import net.minecraft.resources.Identifier;
 
 public class SpriteNineSliced {
    public final ISprite sprite;
@@ -56,7 +57,12 @@ public class SpriteNineSliced {
    }
 
    public void drawTinted(double x, double y, double width, double height, int colour) {
-      this.sprite.bindTexture();
+      if (!(this.sprite instanceof SpriteRaw raw)) {
+         return;
+      }
+
+      Identifier location = raw.location;
+      int texSize = raw.texSize;
       double leftBorder = this.xMin * this.xScale;
       double topBorder = this.yMin * this.yScale;
       double rightBorder = (1.0 - this.xMax) * this.xScale;
@@ -77,20 +83,22 @@ public class SpriteNineSliced {
       double v1 = this.sprite.getInterpV(this.yMin);
       double v2 = this.sprite.getInterpV(this.yMax);
       double v3 = this.sprite.getInterpV(1.0);
-      drawSlice(x0, y0, x1, y1, u0, v0, u1, v1, colour);
-      drawSlice(x1, y0, x2, y1, u1, v0, u2, v1, colour);
-      drawSlice(x2, y0, x3, y1, u2, v0, u3, v1, colour);
-      drawSlice(x0, y1, x1, y2, u0, v1, u1, v2, colour);
-      drawSlice(x1, y1, x2, y2, u1, v1, u2, v2, colour);
-      drawSlice(x2, y1, x3, y2, u2, v1, u3, v2, colour);
-      drawSlice(x0, y2, x1, y3, u0, v2, u1, v3, colour);
-      drawSlice(x1, y2, x2, y3, u1, v2, u2, v3, colour);
-      drawSlice(x2, y2, x3, y3, u2, v2, u3, v3, colour);
+      drawSlice(location, texSize, x0, y0, x1, y1, u0, v0, u1, v1, colour);
+      drawSlice(location, texSize, x1, y0, x2, y1, u1, v0, u2, v1, colour);
+      drawSlice(location, texSize, x2, y0, x3, y1, u2, v0, u3, v1, colour);
+      drawSlice(location, texSize, x0, y1, x1, y2, u0, v1, u1, v2, colour);
+      drawSlice(location, texSize, x1, y1, x2, y2, u1, v1, u2, v2, colour);
+      drawSlice(location, texSize, x2, y1, x3, y2, u2, v1, u3, v2, colour);
+      drawSlice(location, texSize, x0, y2, x1, y3, u0, v2, u1, v3, colour);
+      drawSlice(location, texSize, x1, y2, x2, y3, u1, v2, u2, v3, colour);
+      drawSlice(location, texSize, x2, y2, x3, y3, u2, v2, u3, v3, colour);
    }
 
-   private static void drawSlice(double xMin, double yMin, double xMax, double yMax, double uMin, double vMin, double uMax, double vMax, int colour) {
+   private static void drawSlice(
+      Identifier location, int texSize, double xMin, double yMin, double xMax, double yMax, double uMin, double vMin, double uMax, double vMax, int colour
+   ) {
       if (!(xMax <= xMin) && !(yMax <= yMin)) {
-         GuiIcon.drawBoundQuadTinted(xMin, yMin, xMax, yMax, uMin, vMin, uMax, vMax, colour);
+         GuiIcon.drawQuadTinted(location, texSize, xMin, yMin, xMax, yMax, uMin, vMin, uMax, vMax, colour);
       }
    }
 }

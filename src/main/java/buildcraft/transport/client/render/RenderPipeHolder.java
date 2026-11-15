@@ -10,27 +10,19 @@ import buildcraft.lib.client.fluid.BcFluidAppearance;
 import buildcraft.lib.client.fluid.BcFluidAppearanceCache;
 import buildcraft.lib.fluid.stack.FluidStack;
 import buildcraft.api.transport.pipe.IPipeBehaviourRenderer;
-import buildcraft.api.transport.pipe.IPipeFlowRenderer;
 import buildcraft.api.transport.pipe.PipeBehaviour;
-import buildcraft.api.transport.pipe.PipeFlow;
-import buildcraft.api.transport.pluggable.IPlugDynamicRenderer;
 import buildcraft.api.transport.pluggable.PipePluggable;
-import buildcraft.lib.client.model.MutableQuad;
 import buildcraft.lib.client.render.BCLibRenderTypes;
 import buildcraft.lib.client.texture.BcTextureAtlases;
 import buildcraft.lib.client.render.tile.BcBerRenderUtil;
 import buildcraft.transport.client.PipeRegistryClient;
 import buildcraft.transport.client.model.ModelPipe;
-import buildcraft.transport.client.model.PipeMutableQuadCache;
 import buildcraft.transport.pipe.Pipe;
 import buildcraft.transport.pipe.flow.PipeFlowFluids;
 import buildcraft.transport.pipe.flow.PipeFlowItems;
 import buildcraft.transport.tile.TilePipeHolder;
 import buildcraft.transport.wire.WireManager;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.PoseStack.Pose;
-import com.mojang.math.Axis;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.Random;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -53,7 +45,6 @@ import org.jspecify.annotations.Nullable;
 public class RenderPipeHolder implements BlockEntityRenderer<TilePipeHolder, PipeHolderRenderState> {
    /** Reused per-frame for the stacked-item model jitter (submit runs single-threaded on the render thread). */
    private static final ThreadLocal<Random> MODEL_OFFSET_RANDOM = ThreadLocal.withInitial(() -> new Random(0L));
-   private static final Direction[] FACES = Direction.values();
    private final ItemModelResolver itemModelResolver;
    private long itemModelCacheTick = Long.MIN_VALUE;
    /** Per-tick cache of resolved item models, keyed by int signature (no Integer boxing per item per frame). */
@@ -95,38 +86,7 @@ public class RenderPipeHolder implements BlockEntityRenderer<TilePipeHolder, Pip
    /** False skips extractRenderState and submit entirely for this pipe; the chunk-baked body still renders. */
    @Override
    public boolean shouldRender(TilePipeHolder pipe, Vec3 cameraPosition) {
-      return hasDynamicContent(pipe) && BlockEntityRenderer.super.shouldRender(pipe, cameraPosition);
-   }
-
-   private static boolean hasDynamicContent(TilePipeHolder tile) {
-      if (tile.hasPluggables()) {
-         return true;
-      }
-
-      WireManager wires = tile.getWireManager();
-      if (wires != null && (!wires.parts.isEmpty() || !wires.betweens.isEmpty())) {
-         return true;
-      }
-
-      Pipe pipe = tile.getPipe();
-      if (pipe == null) {
-         return false;
-      }
-
-      if (pipe.behaviour != null && PipeRegistryClient.getBehaviourRenderer(pipe.behaviour) != null) {
-         return true;
-      }
-
-      PipeFlow flow = pipe.flow;
-      if (flow instanceof PipeFlowItems items) {
-         return items.doesContainItems();
-      } else if (flow instanceof PipeFlowFluids fluids) {
-         FluidStack forRender = fluids.getFluidStackForRender();
-         return forRender != null && !forRender.isEmpty();
-      } else {
-         // Keep rendering if a flow renderer is registered; its live state is not cheap to probe here.
-         return flow != null && PipeRegistryClient.getFlowRenderer(flow) != null;
-      }
+      return PipeHolderRenderUtil.hasDynamicContent(pipe) && BlockEntityRenderer.super.shouldRender(pipe, cameraPosition);
    }
 
    @Override
@@ -149,11 +109,7 @@ public class RenderPipeHolder implements BlockEntityRenderer<TilePipeHolder, Pip
             flowItems.forEachItemForRender(
                item -> {
                   int i = (itemIndex[0]++);
-                  ItemStack stack = item.clientItemLink.get();
-                  if (stack == null || stack.isEmpty()) {
-                     stack = item.getStack();
-                  }
-
+                  ItemStack stack = item.getStack();
                   if (stack != null && !stack.isEmpty()) {
                      ItemStackRenderState itemState = this.resolveItemModel(renderState, stack, world, posHash + i, now);
                      if (!itemState.isEmpty()) {
@@ -232,7 +188,7 @@ public class RenderPipeHolder implements BlockEntityRenderer<TilePipeHolder, Pip
 
                   poseStack.translate(entry.posX + dx, entry.posY + dy, entry.posZ + dz);
                   poseStack.scale(0.3F, 0.3F, 0.3F);
-                  applyDirectionRotation(poseStack, dir);
+                  PipeHolderRenderUtil.applyDirectionRotation(poseStack, dir);
                   entry.renderState.submit(poseStack, collector, light, OverlayTexture.NO_OVERLAY, 0);
                   poseStack.popPose();
                }
@@ -241,50 +197,12 @@ public class RenderPipeHolder implements BlockEntityRenderer<TilePipeHolder, Pip
                   poseStack.pushPose();
                   poseStack.translate(entry.posX, entry.posY, entry.posZ);
                   BcBerRenderUtil.submit(poseStack, collector, BCLibRenderTypes.cutoutBlockSheet(), (pose, buffer) -> {
-                     renderColourOverlayQuads(pose, buffer, entry, light);
+                     PipeHolderRenderUtil.renderColourOverlayQuads(pose, buffer, entry.colour, light);
                   });
                   poseStack.popPose();
                }
             }
          }
-      }
-   }
-
-   private static void renderColourOverlayQuads(Pose pose, VertexConsumer buffer, PipeHolderRenderState.ItemRenderEntry entry, int light) {
-      MutableQuad[] colourQuads = PipeItemColourQuads.get(entry.colour);
-      if (colourQuads != null) {
-         MutableQuad scratch = PipeMutableQuadCache.renderScratch();
-
-         for (MutableQuad template : colourQuads) {
-            if (template != null) {
-               scratch.copyFrom(template);
-               scratch.lighti(light);
-               scratch.render(pose, buffer);
-            }
-         }
-      }
-   }
-
-   private static void applyDirectionRotation(PoseStack ps, Direction dir) {
-      switch (dir) {
-         case NORTH:
-            ps.rotate(Axis.YP.rotationDegrees(180.0F));
-            break;
-         case EAST:
-            ps.rotate(Axis.YP.rotationDegrees(90.0F));
-            break;
-         case WEST:
-            ps.rotate(Axis.YP.rotationDegrees(-90.0F));
-            break;
-         case UP:
-            ps.rotate(Axis.XP.rotationDegrees(-90.0F));
-            break;
-         case DOWN:
-            ps.rotate(Axis.XP.rotationDegrees(90.0F));
-            break;
-         case SOUTH:
-         default:
-            break;
       }
    }
 
@@ -304,26 +222,16 @@ public class RenderPipeHolder implements BlockEntityRenderer<TilePipeHolder, Pip
          PipeRenderContext.setPackedLight(light);
          // Submit only when something will draw: an empty submit still costs a node, a lambda and a PoseStack copy.
          IPipeBehaviourRenderer<PipeBehaviour> behaviourRenderer = p.behaviour != null ? PipeRegistryClient.getBehaviourRenderer(p.behaviour) : null;
-         boolean hasDynamicPlugs = false;
-
-         for (Direction facing : FACES) {
-            PipePluggable plug = pipe.getPluggable(facing);
-            if (plug != null && PipeRegistryClient.getPlugRenderer(plug) != null) {
-               hasDynamicPlugs = true;
-               break;
-            }
-         }
-
-         if (behaviourRenderer != null || hasDynamicPlugs) {
+         if (behaviourRenderer != null || PipeHolderRenderUtil.hasDynamicPlugs(pipe)) {
             BcBerRenderUtil.submitWithPoseStack(poseStack, collector, BCLibRenderTypes.cutoutBlockSheet(), (stack, buffer) -> {
                if (behaviourRenderer != null) {
                   behaviourRenderer.render(p.behaviour, x, y, z, partialTicks, buffer, stack.last());
                }
 
-               for (Direction facing : FACES) {
+               for (Direction facing : PipeHolderRenderUtil.FACES) {
                   PipePluggable plug = pipe.getPluggable(facing);
                   if (plug != null) {
-                     renderPluggable(plug, x, y, z, partialTicks, buffer, stack);
+                     PipeHolderRenderUtil.renderPluggable(plug, x, y, z, partialTicks, buffer, stack);
                   }
                }
             });
@@ -347,26 +255,9 @@ public class RenderPipeHolder implements BlockEntityRenderer<TilePipeHolder, Pip
             }
 
             BcBerRenderUtil.submit(poseStack, collector, flowType, (pose, buffer) -> {
-               renderFlow(p.flow, x, y, z, partialTicks, buffer, pose);
+               PipeHolderRenderUtil.renderFlow(p.flow, x, y, z, partialTicks, buffer, pose);
             });
          }
       }
    }
-
-   private static <P extends PipePluggable> void renderPluggable(
-      P plug, double x, double y, double z, float partialTicks, VertexConsumer plugBuffer, PoseStack poseStack
-   ) {
-      IPlugDynamicRenderer<P> renderer = PipeRegistryClient.getPlugRenderer(plug);
-      if (renderer != null) {
-         renderer.render(plug, x, y, z, partialTicks, plugBuffer, poseStack);
-      }
-   }
-
-   private static <F extends PipeFlow> void renderFlow(F flow, double x, double y, double z, float partialTicks, VertexConsumer buffer, Pose pose) {
-      IPipeFlowRenderer<F> renderer = PipeRegistryClient.getFlowRenderer(flow);
-      if (renderer != null) {
-         renderer.render(flow, x, y, z, partialTicks, buffer, pose);
-      }
-   }
-
 }

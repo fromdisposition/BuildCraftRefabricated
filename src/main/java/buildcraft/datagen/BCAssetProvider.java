@@ -52,12 +52,12 @@ public final class BCAssetProvider implements DataProvider {
       //?}
 
       for (BCAssetDefs.FlatModel flat : BCAssetDefs.FLAT_ITEM_MODELS) {
-         JsonObject textures = new JsonObject();
-         textures.addProperty("layer0", flat.texture());
-         JsonObject root = new JsonObject();
-         root.addProperty("parent", flat.parent());
-         root.add("textures", textures);
-         futures.add(DataProvider.saveStable(cache, root, this.itemModels.json(Identifier.parse(flat.id()))));
+         //? if < 1.21.10 {
+         /*if (BCAssetDefs.ITEM_DISPATCH.stream().anyMatch(dispatch -> dispatch.id().equals(flat.id()))) {
+            continue;
+         }
+         *///?}
+         futures.add(DataProvider.saveStable(cache, model(flat.parent(), Map.of("layer0", flat.texture())), this.itemModels.json(Identifier.parse(flat.id()))));
       }
 
       BCAssetDefs.BLOCKSTATES_SINGLE.forEach((id, modelRef) -> {
@@ -125,7 +125,7 @@ public final class BCAssetProvider implements DataProvider {
       return CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new));
    }
 
-   private static JsonObject model(String parent, Map<String, String> textures) {
+   static JsonObject model(String parent, Map<String, String> textures) {
       JsonObject root = new JsonObject();
       if (parent != null) {
          root.addProperty("parent", parent);

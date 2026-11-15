@@ -1,7 +1,7 @@
 package buildcraft.fabric;
 
 import buildcraft.fabric.network.BCPayloadContext;
-import buildcraft.fabric.network.PacketDistributor;
+import buildcraft.lib.net.BcPacketDistributor;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -34,7 +34,7 @@ public final class FabricPayloadContexts {
          @Override
          public void reply(CustomPacketPayload payload) {
             if (player instanceof ServerPlayer serverPlayer) {
-               PacketDistributor.sendToPlayer(serverPlayer, payload);
+               BcPacketDistributor.sendToPlayer(serverPlayer, payload);
             }
          }
       };

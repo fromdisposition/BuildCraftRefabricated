@@ -13,8 +13,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 
-public class ModelCache<K> implements IModelCache<K> {
-   public static boolean cacheJoined = true;
+public class ModelCache<K> {
    private final LoadingCache<K, List<BakedQuad>> modelCache;
 
    public ModelCache(ModelCache.IModelGenerator<K> generator) {
@@ -27,12 +26,10 @@ public class ModelCache<K> implements IModelCache<K> {
          .build(CacheLoader.from(generator::generate));
    }
 
-   @Override
    public List<BakedQuad> bake(K key) {
       return this.modelCache.getUnchecked(key);
    }
 
-   @Override
    public void clear() {
       this.modelCache.invalidateAll();
    }

@@ -53,7 +53,7 @@ public final class FluidIdentity {
    }
 
    public static Fluid canonicalFluid(Fluid fluid) {
-      if (fluid != null && !fluid.isSame(Fluids.EMPTY)) {
+      if (fluid != null && !buildcraft.lib.fluid.FluidCompat.same(fluid, Fluids.EMPTY)) {
          Identifier fluidId = BuiltInRegistries.FLUID.getKey(fluid);
          if (fluidId == null) {
             return fluid;
@@ -62,11 +62,11 @@ public final class FluidIdentity {
             if (path.startsWith("flowing_")) {
                Identifier stillId = Identifier.fromNamespaceAndPath(fluidId.getNamespace(), path.substring("flowing_".length()));
                Fluid still = BcRegistryUtil.getFluid(stillId);
-               return still == null || still.isSame(Fluids.EMPTY) ? fluid : still;
+               return still == null || buildcraft.lib.fluid.FluidCompat.same(still, Fluids.EMPTY) ? fluid : still;
             } else if (path.endsWith("_flowing")) {
                Identifier stillId = Identifier.fromNamespaceAndPath(fluidId.getNamespace(), path.substring(0, path.length() - "_flowing".length()));
                Fluid still = BcRegistryUtil.getFluid(stillId);
-               return still == null || still.isSame(Fluids.EMPTY) ? fluid : still;
+               return still == null || buildcraft.lib.fluid.FluidCompat.same(still, Fluids.EMPTY) ? fluid : still;
             } else {
                return fluid;
             }
@@ -92,7 +92,7 @@ public final class FluidIdentity {
       }
 
       Fluid canonical = canonicalFluid(stack.getFluid());
-      return canonical.isSame(stack.getFluid()) ? stack : new FluidStack(canonical, stack.getAmount(), stack.getComponentsPatch());
+      return buildcraft.lib.fluid.FluidCompat.same(canonical, stack.getFluid()) ? stack : new FluidStack(canonical, stack.getAmount(), stack.getComponentsPatch());
    }
 
    public static String normalizeFluidPath(String path) {

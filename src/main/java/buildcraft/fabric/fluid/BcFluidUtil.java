@@ -13,7 +13,7 @@ public final class BcFluidUtil {
    }
 
    public static boolean isVanillaWater(FluidState state) {
-      return !state.isEmpty() && state.getType().isSame(Fluids.WATER);
+      return !state.isEmpty() && buildcraft.lib.fluid.FluidCompat.same(state.getType(), Fluids.WATER);
    }
 
    public static boolean isBcFluidState(FluidState state) {

@@ -56,6 +56,14 @@ public class ColourUtil {
       };
    }
 
+   public static int getTextureDiffuseColor(DyeColor colour) {
+      //? if >= 26.4 {
+      /*return net.minecraft.util.CommonColors.TEXTURE_TINT_COLORS.pick(colour);
+      *///?} else {
+      return colour.getTextureDiffuseColor();
+      //?}
+   }
+
    public static int getLightHex(DyeColor colour) {
       return LIGHT_HEX[colour.ordinal()];
    }

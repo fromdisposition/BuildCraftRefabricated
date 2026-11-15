@@ -11,11 +11,6 @@ import buildcraft.lib.fluid.stack.FluidStack;
 
 public class GuiFluid implements ISimpleDrawable {
    private final FluidStack stack;
-   private static BCGraphics currentGraphics;
-
-   public static void setGuiGraphics(BCGraphics graphics) {
-      currentGraphics = graphics;
-   }
 
    public GuiFluid(FluidStack stack) {
       this.stack = stack;
@@ -27,8 +22,9 @@ public class GuiFluid implements ISimpleDrawable {
 
    @Override
    public void drawAt(double x, double y) {
-      if (currentGraphics != null && this.stack != null && !this.stack.isEmpty()) {
-         FluidGuiRenderer.drawFluidStack(currentGraphics, (int)x, (int)y, 16, 16, this.stack);
+      BCGraphics graphics = GuiIcon.getGuiGraphics();
+      if (graphics != null && this.stack != null && !this.stack.isEmpty()) {
+         FluidGuiRenderer.drawFluidStack(graphics, (int)x, (int)y, 16, 16, this.stack);
       }
    }
 }

@@ -31,7 +31,13 @@ public final class FineRichesTracker {
       }
 
       // Vanilla inside-a-structure check against the oil-field tag (how adventure triggers do it).
-      if (!((net.minecraft.server.level.ServerLevel) player.level()).structureManager().getStructureWithPieceAt(player.blockPosition(), BCEnergyStructures.OIL_FIELD_TAG).isValid()) {
+      net.minecraft.world.level.levelgen.structure.StructureStart oilField =
+         ((net.minecraft.server.level.ServerLevel) player.level()).structureManager().getStructureWithPieceAt(player.blockPosition(), BCEnergyStructures.OIL_FIELD_TAG);
+      //? if >= 26.4 {
+      /*if (oilField == null) {
+      *///?} else {
+      if (!oilField.isValid()) {
+      //?}
          return;
       }
 

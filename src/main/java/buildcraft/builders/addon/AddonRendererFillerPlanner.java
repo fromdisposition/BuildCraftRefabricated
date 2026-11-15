@@ -10,8 +10,8 @@ import buildcraft.core.marker.volume.IFastAddonRenderer;
 import buildcraft.lib.client.render.BCLibRenderTypes;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import it.unimi.dsi.fastutil.ints.IntArrays;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import buildcraft.lib.client.render.laser.LaserBatch;
 //? if >= 26.2 {
@@ -25,8 +25,9 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 public class AddonRendererFillerPlanner implements IFastAddonRenderer<AddonFillerPlanner> {
-   // Re-sorted back to front every frame so the translucent cubes blend correctly.
+   // Re-sorted back to front so the translucent cubes blend correctly.
    private List<BlockPos> lastCached;
+   private Vec3 lastPlayerPos;
    private final List<BlockPos> toDraw = new ArrayList<>();
 
    //? if >= 26.2 {
@@ -35,8 +36,7 @@ public class AddonRendererFillerPlanner implements IFastAddonRenderer<AddonFille
       if (addon.buildingInfo != null) {
          List<BlockPos> cached = addon.getCachedPreviewPositions();
          if (!cached.isEmpty()) {
-            rebuildDrawList(cached);
-            toDraw.sort(Comparator.<BlockPos>comparingDouble(px -> player.position().distanceToSqr(Vec3.atCenterOf(px))).reversed());
+            sortDrawList(cached, player.position());
             LaserBatch.submitGeometry(poseStack, BCLibRenderTypes.debugFilled(), (pose, vc) -> {
                for (BlockPos p : toDraw) {
                   drawPreviewCube(vc, pose.pose(), p);
@@ -51,8 +51,7 @@ public class AddonRendererFillerPlanner implements IFastAddonRenderer<AddonFille
       if (addon.buildingInfo != null) {
          List<BlockPos> cached = addon.getCachedPreviewPositions();
          if (!cached.isEmpty()) {
-            rebuildDrawList(cached);
-            toDraw.sort(Comparator.<BlockPos>comparingDouble(px -> player.position().distanceToSqr(Vec3.atCenterOf(px))).reversed());
+            sortDrawList(cached, player.position());
             VertexConsumer vb = bufferSource.getBuffer(BCLibRenderTypes.debugFilled());
             Matrix4f pose = poseStack.last().pose();
             for (BlockPos p : toDraw) {
@@ -63,11 +62,24 @@ public class AddonRendererFillerPlanner implements IFastAddonRenderer<AddonFille
    }
    *///?}
 
-   private void rebuildDrawList(List<BlockPos> cached) {
-      if (cached != this.lastCached) {
-         this.lastCached = cached;
-         this.toDraw.clear();
-         this.toDraw.addAll(cached);
+   private void sortDrawList(List<BlockPos> cached, Vec3 playerPos) {
+      if (cached == this.lastCached && playerPos.equals(this.lastPlayerPos)) {
+         return;
+      }
+
+      this.lastCached = cached;
+      this.lastPlayerPos = playerPos;
+      double[] keys = new double[cached.size()];
+      int[] order = new int[keys.length];
+      for (int i = 0; i < keys.length; i++) {
+         keys[i] = playerPos.distanceToSqr(Vec3.atCenterOf(cached.get(i)));
+         order[i] = i;
+      }
+
+      IntArrays.mergeSort(order, (a, b) -> Double.compare(keys[b], keys[a]));
+      this.toDraw.clear();
+      for (int i : order) {
+         this.toDraw.add(cached.get(i));
       }
    }
 

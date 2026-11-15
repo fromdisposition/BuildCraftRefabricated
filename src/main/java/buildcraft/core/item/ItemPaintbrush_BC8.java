@@ -90,7 +90,7 @@ public class ItemPaintbrush_BC8 extends Item {
    @Override
    public int getBarColor(ItemStack stack) {
       DyeColor colour = getColour(stack);
-      return colour != null ? colour.getTextureDiffuseColor() : super.getBarColor(stack);
+      return colour != null ? buildcraft.lib.misc.ColourUtil.getTextureDiffuseColor(colour) : super.getBarColor(stack);
    }
 
    @Override

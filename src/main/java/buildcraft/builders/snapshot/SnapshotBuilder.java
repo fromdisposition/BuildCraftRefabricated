@@ -7,7 +7,6 @@
 package buildcraft.builders.snapshot;
 
 import buildcraft.lib.nbt.BcNbt;
-import net.minecraft.network.FriendlyByteBuf;
 import buildcraft.api.mj.MjAPI;
 import buildcraft.lib.misc.BlockUtil;
 import buildcraft.lib.misc.NBTUtilBC;
@@ -25,16 +24,15 @@ import java.util.Optional;
 import java.util.Queue;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
 
 public abstract class SnapshotBuilder<T extends ITileForSnapshotBuilder> {
@@ -58,10 +56,14 @@ public abstract class SnapshotBuilder<T extends ITileForSnapshotBuilder> {
    public final Queue<SnapshotBuilder<T>.PlaceTask> clientPlaceTasks = new ArrayDeque<>();
    public final Queue<SnapshotBuilder<T>.PlaceTask> prevClientPlaceTasks = new ArrayDeque<>();
    protected byte[] checkResults;
+   private int unknownCount;
+   private int toBreakCount;
+   private int toPlaceCount;
    private byte[] requiredCache;
    private int[] breakOrder;
    private int[] placeOrder;
    private int[] checkOrder;
+   private SnapshotBuilder.@Nullable Orders orders;
    private int currentCheckIndex;
    public Vec3 robotPos;
    public Vec3 prevRobotPos;
@@ -164,35 +166,63 @@ public abstract class SnapshotBuilder<T extends ITileForSnapshotBuilder> {
       Snapshot.BuildingInfo info = this.getBuildingInfo();
       int volume = info.box.size().getX() * info.box.size().getY() * info.box.size().getZ();
       this.checkResults = new byte[volume];
-      Arrays.fill(this.checkResults, (byte)0);
+      this.recountCheckResults();
       this.requiredCache = new byte[volume];
       Arrays.fill(this.requiredCache, (byte)0);
       this.invalidateFluidCache();
+      BlockPos builderPos = this.tile.getBuilderPos();
+      SnapshotBuilder.Orders orders = this.orders;
+      if (orders == null || !orders.matches(info, builderPos)) {
+         orders = this.computeOrders(info, builderPos);
+         this.orders = orders;
+      }
+
+      this.breakOrder = orders.breakOrder();
+      this.placeOrder = orders.placeOrder();
+      this.checkOrder = orders.checkOrder();
+   }
+
+   private SnapshotBuilder.Orders computeOrders(Snapshot.BuildingInfo info, BlockPos builderPos) {
       List<BlockPos> blocks = info.box.getBlocksInArea();
       BlockPos center = info.box.center();
-      BlockPos builderPos = this.tile.getBuilderPos();
       int centerX = center.getX();
       int centerY = center.getY();
       int centerZ = center.getZ();
       int builderX = builderPos.getX();
       int builderY = builderPos.getY();
       int builderZ = builderPos.getZ();
-      this.breakOrder = blocks.stream().sorted(BlockUtil.uniqueBlockPosComparator(Comparator.comparingDouble(blockPos -> {
+      int[] breakOrder = blocks.stream().sorted(BlockUtil.uniqueBlockPosComparator(Comparator.comparingDouble(blockPos -> {
          int dx = blockPos.getX() - centerX;
          int dz = blockPos.getZ() - centerZ;
          return (double)dx * dx + (double)dz * dz + 100000.0 - Math.abs(blockPos.getY() - builderY) * 100000;
       }))).mapToInt(this::posToIndex).toArray();
-      this.placeOrder = blocks.stream().sorted(BlockUtil.uniqueBlockPosComparator(Comparator.comparingDouble(blockPos -> {
+      int[] placeOrder = blocks.stream().sorted(BlockUtil.uniqueBlockPosComparator(Comparator.comparingDouble(blockPos -> {
          int dx = blockPos.getX() - builderX;
          int dz = blockPos.getZ() - builderZ;
          return 100000.0 - ((double)dx * dx + (double)dz * dz) + Math.abs(blockPos.getY() - builderY) * 100000;
       }))).mapToInt(this::posToIndex).toArray();
-      this.checkOrder = blocks.stream().sorted(BlockUtil.uniqueBlockPosComparator(Comparator.comparingDouble(blockPos -> {
+      int[] checkOrder = blocks.stream().sorted(BlockUtil.uniqueBlockPosComparator(Comparator.comparingDouble(blockPos -> {
          int dx = blockPos.getX() - centerX;
          int dy = blockPos.getY() - centerY;
          int dz = blockPos.getZ() - centerZ;
          return (double)dx * dx + (double)dy * dy + (double)dz * dz;
       }))).mapToInt(this::posToIndex).toArray();
+      return new SnapshotBuilder.Orders(
+         info.box.min(), info.box.max(), info.basePos, info.offsetPos, info.rotation, builderPos.immutable(), breakOrder, placeOrder, checkOrder
+      );
+   }
+
+   private record Orders(
+      BlockPos min, BlockPos max, BlockPos basePos, BlockPos offsetPos, Rotation rotation, BlockPos builderPos, int[] breakOrder, int[] placeOrder, int[] checkOrder
+   ) {
+      boolean matches(Snapshot.BuildingInfo info, BlockPos builderPos) {
+         return this.min.equals(info.box.min())
+            && this.max.equals(info.box.max())
+            && this.basePos.equals(info.basePos)
+            && this.offsetPos.equals(info.offsetPos)
+            && this.rotation == info.rotation
+            && this.builderPos.equals(builderPos);
+      }
    }
 
    public void resourcesChanged() {
@@ -261,15 +291,7 @@ public abstract class SnapshotBuilder<T extends ITileForSnapshotBuilder> {
          }
       }
 
-      boolean isDone = true;
-
-      for (byte result : this.checkResults) {
-         if (result == 0) {
-            isDone = false;
-            break;
-         }
-      }
-
+      boolean isDone = this.unknownCount == 0;
       if (isDone && (!this.breakTasks.isEmpty() || !this.placeTasks.isEmpty())) {
          isDone = false;
       }
@@ -291,23 +313,23 @@ public abstract class SnapshotBuilder<T extends ITileForSnapshotBuilder> {
          IntArrayList sourceBucket = new IntArrayList();
          IntArrayList flowingBucket = new IntArrayList();
          IntArrayList dryBucket = new IntArrayList();
-         int breakCandidates = 0;
+         int breakCandidates = this.toBreakCount - countWithResult(breakTasksIndexes, CHECK_RESULT_TO_BREAK);
+         int toVisit = needed > 0 ? breakCandidates : 0;
 
-         for (int index : this.breakOrder) {
+         for (int k = 0; k < this.breakOrder.length && toVisit > 0 && sourceBucket.size() < needed; k++) {
+            int index = this.breakOrder[k];
             if (this.checkResults[index] == CHECK_RESULT_TO_BREAK && !breakTasksIndexes.contains(index)) {
-               breakCandidates++;
-               if (needed > 0 && sourceBucket.size() < needed) {
-                  FluidState fluidAt = this.tile.getWorldBC().getFluidState(this.indexToPos(index));
-                  if (fluidAt.isEmpty()) {
-                     if (dryBucket.size() < needed) {
-                        dryBucket.add(index);
-                     }
-                  } else if (clearFluidMode) {
-                     if (fluidAt.isSource()) {
-                        sourceBucket.add(index);
-                     } else if (flowingBucket.size() < needed) {
-                        flowingBucket.add(index);
-                     }
+               toVisit--;
+               FluidState fluidAt = this.tile.getWorldBC().getFluidState(this.indexToPos(index));
+               if (fluidAt.isEmpty()) {
+                  if (dryBucket.size() < needed) {
+                     dryBucket.add(index);
+                  }
+               } else if (clearFluidMode) {
+                  if (fluidAt.isSource()) {
+                     sourceBucket.add(index);
+                  } else if (flowingBucket.size() < needed) {
+                     flowingBucket.add(index);
                   }
                }
             }
@@ -339,34 +361,34 @@ public abstract class SnapshotBuilder<T extends ITileForSnapshotBuilder> {
          && this.buildAreaHasAnyFluid();
       boolean clearStillMopping = areaHasFluid && this.getFluidMode() == EnumFluidHandlingMode.CLEAR;
       boolean replaceFragileGated = areaHasFluid && this.getFluidMode() == EnumFluidHandlingMode.REPLACE;
-      // Candidate counting continues past the task budget so leftToPlace reflects the true total, while task creation stops once the budget is met.
+      // leftToPlace comes from the TO_PLACE counter, so the scan below stops once the task budget is met.
       boolean selecting = !this.tile.canExcavate() || this.breakTasks.isEmpty();
       int neededPlace = selecting && max > 0L ? MAX_QUEUE_SIZE - this.placeTasks.size() : 0;
-      int placeCandidates = 0;
+      int placeCandidates = this.toPlaceCount - countWithResult(placeTasksIndexes, CHECK_RESULT_TO_PLACE);
+      int toVisit = placeCandidates;
       int passedReady = 0;
 
-      for (int index : this.placeOrder) {
+      for (int k = 0; k < this.placeOrder.length && toVisit > 0 && passedReady < neededPlace; k++) {
+         int index = this.placeOrder[k];
          if (this.checkResults[index] == CHECK_RESULT_TO_PLACE && !placeTasksIndexes.contains(index)) {
-            placeCandidates++;
-            if (passedReady < neededPlace) {
-               boolean has;
-               if (this.requiredCache[index] != REQUIRED_UNKNOWN) {
-                  has = this.requiredCache[index] == REQUIRED_TRUE;
-               } else {
-                  has = this.hasEnoughToPlaceItems(this.indexToPos(index));
-                  this.requiredCache[index] = (byte)(has ? REQUIRED_TRUE : REQUIRED_FALSE);
-               }
+            toVisit--;
+            boolean has;
+            if (this.requiredCache[index] != REQUIRED_UNKNOWN) {
+               has = this.requiredCache[index] == REQUIRED_TRUE;
+            } else {
+               has = this.hasEnoughToPlaceItems(this.indexToPos(index));
+               this.requiredCache[index] = (byte)(has ? REQUIRED_TRUE : REQUIRED_FALSE);
+            }
 
-               if (has) {
-                  BlockPos pos = this.indexToPos(index);
-                  boolean gateOk = clearStillMopping ? this.isAllowedDuringFluidMop(pos) : !replaceFragileGated || !this.isFragileSchematicAt(pos);
-                  if (gateOk && this.isReadyToPlace(pos)) {
-                     passedReady++;
-                     if (this.canPlace(pos)) {
-                        List<ItemStack> items = this.getToPlaceItems(pos);
-                        if (items != null) {
-                           this.placeTasks.add(new PlaceTask(pos, items, 0L));
-                        }
+            if (has) {
+               BlockPos pos = this.indexToPos(index);
+               boolean gateOk = clearStillMopping ? this.isAllowedDuringFluidMop(pos) : !replaceFragileGated || !this.isFragileSchematicAt(pos);
+               if (gateOk && this.isReadyToPlace(pos)) {
+                  passedReady++;
+                  if (this.canPlace(pos)) {
+                     List<ItemStack> items = this.getToPlaceItems(pos);
+                     if (items != null) {
+                        this.placeTasks.add(new PlaceTask(pos, items, 0L));
                      }
                   }
                }
@@ -578,7 +600,7 @@ public abstract class SnapshotBuilder<T extends ITileForSnapshotBuilder> {
          for (int i = 0; i < this.checkResults.length; i++) {
             BlockPos pos = this.indexToPos(i);
             if (!this.tile.getWorldBC().getFluidState(pos).isEmpty()) {
-               this.checkResults[i] = CHECK_RESULT_UNKNOWN;
+               this.setCheckResult(i, CHECK_RESULT_UNKNOWN);
             }
          }
       }
@@ -611,42 +633,64 @@ public abstract class SnapshotBuilder<T extends ITileForSnapshotBuilder> {
    protected boolean check(BlockPos blockPos) {
       int i = this.posToIndex(blockPos);
       byte prev = this.checkResults[i];
-      if (this.isAir(blockPos)) {
-         if (this.tile.getWorldBC().isEmptyBlock(blockPos)) {
-            this.checkResults[i] = 1;
-         } else {
-            this.checkResults[i] = 2;
-         }
+      byte result;
+      if (blockPos.equals(this.tile.getBuilderPos()) || BlockUtil.isUnbreakableBlock(this.tile.getWorldBC(), blockPos, this.tile.getOwner())) {
+         result = CHECK_RESULT_CORRECT;
+      } else if (this.isAir(blockPos)) {
+         result = this.tile.getWorldBC().isEmptyBlock(blockPos) ? CHECK_RESULT_CORRECT : CHECK_RESULT_TO_BREAK;
       } else if (this.isBlockCorrect(blockPos)) {
-         this.checkResults[i] = 1;
+         result = CHECK_RESULT_CORRECT;
       } else if (this.canPlace(blockPos)) {
-         this.checkResults[i] = 3;
+         result = CHECK_RESULT_TO_PLACE;
       } else {
-         this.checkResults[i] = 2;
+         result = CHECK_RESULT_TO_BREAK;
       }
 
-      return prev != this.checkResults[i];
+      if (result == CHECK_RESULT_TO_BREAK
+         && this.tile.getWorldBC() instanceof ServerLevel serverLevel
+         && !BlockUtil.canMachineBreakCached(serverLevel, blockPos, this.tile.getOwner())) {
+         result = CHECK_RESULT_CORRECT;
+      }
+
+      this.setCheckResult(i, result);
+      return prev != result;
+   }
+
+   private void setCheckResult(int i, byte result) {
+      this.countResult(this.checkResults[i], -1);
+      this.countResult(result, 1);
+      this.checkResults[i] = result;
+   }
+
+   private void countResult(byte result, int delta) {
+      switch (result) {
+         case CHECK_RESULT_UNKNOWN -> this.unknownCount += delta;
+         case CHECK_RESULT_TO_BREAK -> this.toBreakCount += delta;
+         case CHECK_RESULT_TO_PLACE -> this.toPlaceCount += delta;
+         default -> {
+         }
+      }
+   }
+
+   private void recountCheckResults() {
+      this.unknownCount = this.toBreakCount = this.toPlaceCount = 0;
+      for (byte result : this.checkResults) {
+         this.countResult(result, 1);
+      }
+   }
+
+   private int countWithResult(IntOpenHashSet taskIndexes, byte result) {
+      int n = 0;
+      for (int index : taskIndexes) {
+         if (this.checkResults[index] == result) {
+            n++;
+         }
+      }
+
+      return n;
    }
 
    protected void afterChecks() {
-   }
-
-   public void writeToByteBuf(FriendlyByteBuf buffer) {
-      buffer.writeInt(this.breakTasks.size());
-      this.breakTasks.forEach(breakTask -> breakTask.writePayload(buffer));
-      buffer.writeInt(this.placeTasks.size());
-      this.placeTasks.forEach(placeTask -> placeTask.writePayload(buffer));
-      buffer.writeInt(this.leftToBreak);
-      buffer.writeInt(this.leftToPlace);
-   }
-
-   public void readFromByteBuf(FriendlyByteBuf buffer) {
-      this.breakTasks.clear();
-      IntStream.range(0, buffer.readInt()).mapToObj(i -> new BreakTask(buffer)).forEach(this.breakTasks::add);
-      this.placeTasks.clear();
-      IntStream.range(0, buffer.readInt()).mapToObj(i -> new PlaceTask(buffer)).forEach(this.placeTasks::add);
-      this.leftToBreak = buffer.readInt();
-      this.leftToPlace = buffer.readInt();
    }
 
    public CompoundTag serializeNBT() {
@@ -685,6 +729,7 @@ public abstract class SnapshotBuilder<T extends ITileForSnapshotBuilder> {
          *///?}
          if (loadedCheckResults.length == this.checkResults.length) {
             System.arraycopy(loadedCheckResults, 0, this.checkResults, 0, this.checkResults.length);
+            this.recountCheckResults();
          }
 
          // Saved tasks may belong to a different snapshot (re-blueprinted marker, hand-edited NBT); filter to positions this snapshot can index or the next tick crashes.
@@ -720,11 +765,6 @@ public abstract class SnapshotBuilder<T extends ITileForSnapshotBuilder> {
          this.power = power;
       }
 
-      public BreakTask(FriendlyByteBuf buffer) {
-         this.pos = buffer.readBlockPos();
-         this.power = buffer.readLong();
-      }
-
       public BreakTask(CompoundTag nbt) {
          this.pos = new BlockPos((int)BcNbt.getLong(nbt, "pos_x", 0L), (int)BcNbt.getLong(nbt, "pos_y", 0L), (int)BcNbt.getLong(nbt, "pos_z", 0L));
          this.power = BcNbt.getLong(nbt, "power", 0L);
@@ -734,16 +774,11 @@ public abstract class SnapshotBuilder<T extends ITileForSnapshotBuilder> {
          return BlockUtil.isUnbreakableBlock(SnapshotBuilder.this.tile.getWorldBC(), this.pos, SnapshotBuilder.this.tile.getOwner())
             ? true
             : SnapshotBuilder.this.tile.getWorldBC() instanceof ServerLevel serverLevel
-               && !BlockUtil.canMachineBreak(serverLevel, this.pos, SnapshotBuilder.this.tile.getOwner());
+               && !BlockUtil.canMachineBreakCached(serverLevel, this.pos, SnapshotBuilder.this.tile.getOwner());
       }
 
       public long getTarget() {
          return BlockUtil.computeBlockBreakPower(SnapshotBuilder.this.tile.getWorldBC(), this.pos);
-      }
-
-      public void writePayload(FriendlyByteBuf buffer) {
-         buffer.writeBlockPos(this.pos);
-         buffer.writeLong(this.power);
       }
 
       public CompoundTag writeToNBT() {
@@ -769,25 +804,6 @@ public abstract class SnapshotBuilder<T extends ITileForSnapshotBuilder> {
          this.power = power;
       }
 
-      public PlaceTask(FriendlyByteBuf buffer) {
-         this.pos = buffer.readBlockPos();
-         this.items = IntStream.range(0, buffer.readInt())
-            .mapToObj(
-               j -> {
-                  CompoundTag itemTag = buffer.readNbt();
-                  Tag payload = itemTag == null ? null : itemTag.get("stack");
-                  ItemStack stack = payload == null
-                     ? ItemStack.EMPTY
-                     : ItemStack.CODEC.parse(NBTUtilBC.registryAwareOps(), payload).resultOrPartial().orElse(ItemStack.EMPTY);
-                  int count = buffer.readInt();
-                  return stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(count);
-               }
-            )
-            .collect(Collectors.toList());
-         this.contentsMode = EnumContainerContentsMode.fromOrdinal(buffer.readByte());
-         this.power = buffer.readLong();
-      }
-
       public PlaceTask(CompoundTag nbt) {
          this.pos = new BlockPos((int)BcNbt.getLong(nbt, "pos_x", 0L), (int)BcNbt.getLong(nbt, "pos_y", 0L), (int)BcNbt.getLong(nbt, "pos_z", 0L));
          this.items = ImmutableList.copyOf(
@@ -804,28 +820,6 @@ public abstract class SnapshotBuilder<T extends ITileForSnapshotBuilder> {
 
       public long getTarget() {
          return (long)(Math.sqrt(this.pos.distSqr(SnapshotBuilder.this.tile.getBuilderPos())) * 10.0 * MjAPI.MJ);
-      }
-
-      public void writePayload(FriendlyByteBuf buffer) {
-         buffer.writeBlockPos(this.pos);
-         buffer.writeInt(this.items.size());
-         this.items
-            .forEach(
-               item -> {
-                  CompoundTag tag = new CompoundTag();
-                  if (!item.isEmpty()) {
-                     ItemStack.CODEC
-                        .encodeStart(NBTUtilBC.registryAwareOps(), item.copyWithCount(1))
-                        .resultOrPartial()
-                        .ifPresent(payload -> tag.put("stack", payload));
-                  }
-
-                  buffer.writeNbt(tag);
-                  buffer.writeInt(item.getCount());
-               }
-            );
-         buffer.writeByte(this.contentsMode.ordinal());
-         buffer.writeLong(this.power);
       }
 
       public CompoundTag writeToNBT() {

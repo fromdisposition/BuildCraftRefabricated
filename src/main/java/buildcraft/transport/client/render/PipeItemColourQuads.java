@@ -27,6 +27,10 @@ public final class PipeItemColourQuads {
       return BY_COLOUR.computeIfAbsent(colour, PipeItemColourQuads::bake);
    }
 
+   public static void clearCaches() {
+      BY_COLOUR.clear();
+   }
+
    private static MutableQuad[] bake(DyeColor colour) {
       MutableQuad[] quads = new MutableQuad[6];
       Vector3f center = new Vector3f();

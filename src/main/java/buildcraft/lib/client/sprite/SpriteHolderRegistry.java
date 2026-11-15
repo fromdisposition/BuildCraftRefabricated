@@ -13,14 +13,21 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.Identifier;
 
 public class SpriteHolderRegistry {
+   private static volatile int atlasGeneration;
+
    public static SpriteHolderRegistry.SpriteHolder getHolder(String location) {
       return new SpriteHolderRegistry.SpriteHolder(location);
+   }
+
+   public static void onAtlasUploaded() {
+      atlasGeneration++;
    }
 
    public static class SpriteHolder implements ISprite {
       private final String location;
       private final Identifier resourceLocation;
       private TextureAtlasSprite cachedSprite;
+      private int cachedGeneration;
 
       public SpriteHolder(String location) {
          this.location = location;
@@ -32,12 +39,22 @@ public class SpriteHolderRegistry {
       }
 
       public TextureAtlasSprite getSprite() {
-         if (this.cachedSprite == null) {
+         int generation = atlasGeneration;
+         if (this.cachedSprite == null || this.cachedGeneration != generation) {
+            TextureAtlasSprite resolved;
             try {
-               this.cachedSprite = this.resolveSprite();
+               resolved = this.resolveSprite();
             } catch (Exception e) {
                return null;
             }
+
+            if (resolved == null || BcTextureAtlases.isMissing(resolved)) {
+               this.cachedSprite = null;
+               return resolved;
+            }
+
+            this.cachedSprite = resolved;
+            this.cachedGeneration = generation;
          }
 
          return this.cachedSprite;
@@ -65,10 +82,6 @@ public class SpriteHolderRegistry {
 
       public void invalidate() {
          this.cachedSprite = null;
-      }
-
-      @Override
-      public void bindTexture() {
       }
 
       @Override

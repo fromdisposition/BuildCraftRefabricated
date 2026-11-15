@@ -144,7 +144,7 @@ public final class FluidStack implements MutableDataComponentHolder, FluidInstan
    }
 
    public boolean isEmpty() {
-      return this == EMPTY || (this.fluid.value()).isSame(Fluids.EMPTY) || this.amount <= 0;
+      return this == EMPTY || buildcraft.lib.fluid.FluidCompat.same((this.fluid.value()), Fluids.EMPTY) || this.amount <= 0;
    }
 
    public FluidStack split(int amount) {

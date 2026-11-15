@@ -21,8 +21,6 @@ public class GuiIcon implements ISimpleDrawable {
    public final int width;
    public final int height;
    private static BCGraphics currentGraphics;
-   static Identifier lastBoundLocation;
-   static int lastBoundTexSize = 256;
 
    public static void setGuiGraphics(BCGraphics graphics) {
       currentGraphics = graphics;
@@ -146,30 +144,21 @@ public class GuiIcon implements ISimpleDrawable {
       }
    }
 
-   public static void drawBoundQuadTinted(double xMin, double yMin, double xMax, double yMax, double uMin, double vMin, double uMax, double vMax, int colour) {
-      if (currentGraphics != null && lastBoundLocation != null) {
+   public static void drawQuadTinted(
+      Identifier location, int texSize, double xMin, double yMin, double xMax, double yMax, double uMin, double vMin, double uMax, double vMax, int colour
+   ) {
+      if (currentGraphics != null && location != null) {
          int xLow = (int)Math.round(xMin);
          int yLow = (int)Math.round(yMin);
          int xHigh = (int)Math.round(xMax);
          int yHigh = (int)Math.round(yMax);
          int drawW = xHigh - xLow;
          int drawH = yHigh - yLow;
-         float uPx = (float)(uMin * lastBoundTexSize);
-         float vPx = (float)(vMin * lastBoundTexSize);
-         int uW = (int)((uMax - uMin) * lastBoundTexSize);
-         int vH = (int)((vMax - vMin) * lastBoundTexSize);
-         currentGraphics.blit(
-            lastBoundLocation, xLow, yLow, uPx, vPx, drawW, drawH, uW, vH, lastBoundTexSize, lastBoundTexSize, colour
-         );
+         float uPx = (float)(uMin * texSize);
+         float vPx = (float)(vMin * texSize);
+         int uW = (int)((uMax - uMin) * texSize);
+         int vH = (int)((vMax - vMin) * texSize);
+         currentGraphics.blit(location, xLow, yLow, uPx, vPx, drawW, drawH, uW, vH, texSize, texSize, colour);
       }
-   }
-
-   public static void setLastBoundLocation(Identifier location) {
-      lastBoundLocation = location;
-   }
-
-   public static void setLastBoundLocation(Identifier location, int texSize) {
-      lastBoundLocation = location;
-      lastBoundTexSize = texSize;
    }
 }

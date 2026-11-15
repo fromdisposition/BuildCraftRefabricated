@@ -11,10 +11,14 @@ import buildcraft.api.mj.MjAPI;
 import buildcraft.core.BCCoreConfig;
 import buildcraft.lib.fluid.stack.FluidStack;
 import com.mojang.authlib.GameProfile;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.WeakHashMap;
 import javax.annotation.Nonnull;
 import org.jspecify.annotations.Nullable;
 import net.minecraft.core.BlockPos;
@@ -38,6 +42,8 @@ import net.minecraft.world.level.material.Fluids;
 
 public class BlockUtil {
    public static double miningMultiplier = 1.0;
+   private static final int BREAK_CACHE_TICKS = 100;
+   private static final Map<ServerLevel, BreakCache> BREAK_CACHES = new WeakHashMap<>();
 
    
    public static boolean blocksMotion(BlockState state) {
@@ -57,14 +63,53 @@ public class BlockUtil {
       return !state.getFluidState().isEmpty();
    }
 
-   public static boolean canMachineBreak(ServerLevel level, BlockPos pos, GameProfile owner) {
+   public static boolean canMachineBreak(ServerLevel level, BlockPos pos, @Nullable GameProfile owner) {
       if (BCCoreConfig.minePlayerProtected.get()) {
          return true;
       }
 
-      Player fp = BuildCraftAPI.fakePlayerProvider.getFakePlayer(level, owner, pos);
       BlockState state = level.getBlockState(pos);
-      return BreakEventCompat.canBreak(level, pos, state, fp);
+      Player fp = BuildCraftAPI.fakePlayerProvider.getFakePlayer(level, owner, pos);
+      boolean allowed = level.mayInteract(fp, pos) && BreakEventCompat.canBreak(level, pos, state, fp);
+      BREAK_CACHES.computeIfAbsent(level, l -> new BreakCache())
+         .put(pos.asLong(), new CachedBreak(owner, state, allowed, level.getGameTime()));
+      return allowed;
+   }
+
+   public static boolean canMachineBreakCached(ServerLevel level, BlockPos pos, @Nullable GameProfile owner) {
+      return canMachineBreakCached(level, pos, owner, false);
+   }
+
+   private static boolean canMachineBreakCached(ServerLevel level, BlockPos pos, @Nullable GameProfile owner, boolean onlyDenials) {
+      if (BCCoreConfig.minePlayerProtected.get()) {
+         return true;
+      }
+
+      BreakCache cache = BREAK_CACHES.get(level);
+      CachedBreak cached = cache == null ? null : cache.get(pos.asLong());
+      long now = level.getGameTime();
+      if (cached != null && (!onlyDenials || !cached.allowed) && now - cached.tick < BREAK_CACHE_TICKS
+         && cached.state == level.getBlockState(pos) && Objects.equals(cached.owner, owner)) {
+         return cached.allowed;
+      }
+
+      if (cache != null && now >= cache.nextSweep) {
+         cache.nextSweep = now + 2 * BREAK_CACHE_TICKS;
+         cache.values().removeIf(c -> now - c.tick >= BREAK_CACHE_TICKS);
+      }
+
+      return canMachineBreak(level, pos, owner);
+   }
+
+   public static void onLevelUnload(ServerLevel level) {
+      BREAK_CACHES.remove(level);
+   }
+
+   private record CachedBreak(@Nullable GameProfile owner, BlockState state, boolean allowed, long tick) {
+   }
+
+   private static final class BreakCache extends Long2ObjectOpenHashMap<CachedBreak> {
+      private long nextSweep;
    }
 
    public static boolean canMachinePlace(ServerLevel level, BlockPos pos, GameProfile owner, BlockPos originPos) {
@@ -74,7 +119,16 @@ public class BlockUtil {
 
       BlockPos fakePos = originPos != null ? originPos : pos;
       Player fp = BuildCraftAPI.fakePlayerProvider.getFakePlayer(level, owner, fakePos);
-      return PlaceEventCompat.canPlace(level, pos, fp);
+      return level.mayInteract(fp, pos) && PlaceEventCompat.canPlace(level, pos, fp);
+   }
+
+   public static boolean canMachineAttack(ServerLevel level, Entity target, GameProfile owner) {
+      if (BCCoreConfig.minePlayerProtected.get()) {
+         return true;
+      }
+
+      Player fp = BuildCraftAPI.fakePlayerProvider.getFakePlayer(level, owner, target.blockPosition());
+      return AttackEntityCompat.canAttack(level, fp, target);
    }
 
    public static boolean canMachineInteract(ServerLevel level, BlockPos pos, GameProfile owner, BlockPos originPos) {
@@ -140,7 +194,7 @@ public class BlockUtil {
          Fluid fluid = state.getFluidState().getType();
          // Must gate the SIMULATE answer too, not just the removal: the pump commits drained fluid off the simulate
          // result and ignores the real drain's failure, so a source that simulates "yes" but never drains dupes fluid.
-         if (world instanceof ServerLevel serverLevel && !canMachineBreak(serverLevel, pos, owner)) {
+         if (world instanceof ServerLevel serverLevel && !(doDrain ? canMachineBreak(serverLevel, pos, owner) : canMachineBreakCached(serverLevel, pos, owner, true))) {
             return null;
          }
 

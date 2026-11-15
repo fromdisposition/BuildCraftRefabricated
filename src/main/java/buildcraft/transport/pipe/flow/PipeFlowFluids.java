@@ -583,13 +583,18 @@ public class PipeFlowFluids extends PipeFlow implements IFlowFluid, IDebuggable 
 
    @Override
    public boolean hasClientSimulationWork() {
+      if (!this.currentFluid.isEmpty()) {
+         return true;
+      }
+
       for (EnumPipePart part : EnumPipePart.VALUES) {
-         if (this.sections.get(part).amount > 0) {
+         PipeFlowFluids.Section section = this.sections.get(part);
+         if (section.target != 0 || section.clientAmountThis != 0 || section.clientAmountLast != 0) {
             return true;
          }
       }
 
-      return !this.currentFluid.isEmpty();
+      return false;
    }
 
    @Override

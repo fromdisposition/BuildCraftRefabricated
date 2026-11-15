@@ -29,16 +29,56 @@ import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
+//? if >= 26.4 {
+/*import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+*///?}
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
+//? if >= 26.4 {
+/*public class BcOilFluid extends FlowingFluid implements BcFluidPhysicsHost {
+*///?} else {
 public abstract class BcOilFluid extends FlowingFluid implements BcFluidPhysicsHost {
+//?}
    protected final BcOilFluid.Holder holder;
-   private Map<Direction, FluidState> spreadCache;
 
+   //? if >= 26.4 {
+   /*public BcOilFluid(BcOilFluid.Holder holder) {
+      super(properties(holder));
+      this.holder = holder;
+   }
+
+   private static Fluid.Properties properties(BcOilFluid.Holder holder) {
+      boolean gaseous = holder.props.gaseous();
+      Fluid.Properties properties = Fluid.Properties.of()
+         .bucketItem(ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("buildcraftenergy", holder.regName + "_bucket")))
+         .soundEvent(SoundEvents.BUCKET_FILL)
+         .explosionResistance(100.0F)
+         .fogType(net.minecraft.world.level.material.FogType.WATER)
+         .useCameraPositionForFogDetection()
+         .drag(gaseous ? 1.0F : 0.8F)
+         .fallDistanceMultiplier(gaseous ? 1.0F : 0.0F);
+      if (!gaseous) {
+         properties.canDrownIn().allowMovingDown();
+      }
+      return properties;
+   }
+
+   @Override
+   public double getFlowScale(Level level) {
+      if (this.holder.props.gaseous()) {
+         return 0.0;
+      }
+      double viscosity = this.holder.props.viscosity();
+      return viscosity > 1000 ? 0.014 * 1000.0 / viscosity : 0.014;
+   }
+   *///?} else {
    protected BcOilFluid(BcOilFluid.Holder holder) {
       this.holder = holder;
    }
+   //?}
 
    @Override
    public BcOilFluid.Holder holder() {
@@ -54,14 +94,7 @@ public abstract class BcOilFluid extends FlowingFluid implements BcFluidPhysicsH
       return super.getSpreadDelay(level, pos, oldState, newState);
    }
 
-   private void clearSpreadCache() {
-      this.spreadCache = null;
-   }
-
-   public void invalidateSpreadCache() {
-      this.clearSpreadCache();
-   }
-
+   //? if < 26.4 {
    @Override
    public Fluid getFlowing() {
       return this.holder.flowing;
@@ -76,6 +109,7 @@ public abstract class BcOilFluid extends FlowingFluid implements BcFluidPhysicsH
    public Item getBucket() {
       return this.holder.bucket;
    }
+   //?}
 
    //? if >= 1.21.10 {
    @Override
@@ -92,7 +126,7 @@ public abstract class BcOilFluid extends FlowingFluid implements BcFluidPhysicsH
    protected void beforeDestroyingBlock(LevelAccessor level, BlockPos pos, BlockState state) {
       BlockPos adjacent = this.holder.props.gaseous() ? pos.above() : pos.below();
       FluidState adjacentFluid = level.getFluidState(adjacent);
-      if (!adjacentFluid.isEmpty() && adjacentFluid.getType().isSame(this)) {
+      if (!adjacentFluid.isEmpty() && this.isSameFluid(adjacentFluid.getType())) {
          level.destroyBlock(adjacent, false);
       }
    }
@@ -117,35 +151,49 @@ public abstract class BcOilFluid extends FlowingFluid implements BcFluidPhysicsH
       return this.holder.block.defaultBlockState().setValue(LiquidBlock.LEVEL, getLegacyLevel(state));
    }
 
-   @Override
-   public boolean isSame(Fluid fluid) {
+   public boolean isSameFluid(Fluid fluid) {
       return fluid == this.holder.still || fluid == this.holder.flowing;
    }
+
+   //? if < 26.4 {
+   @Override
+   public boolean isSame(Fluid fluid) {
+      return this.isSameFluid(fluid);
+   }
+   //?}
 
    @Override
    protected float getExplosionResistance() {
       return 100.0F;
    }
 
+   //? if >= 26.4 {
+   /*@Override
+   public boolean canBeReplacedWith(FluidState state, BlockGetter level, BlockPos pos, FluidState other, Direction direction) {
+      Fluid fluid = other.getType();
+   *///?} else {
    @Override
    public boolean canBeReplacedWith(FluidState state, BlockGetter level, BlockPos pos, Fluid fluid, Direction direction) {
+   //?}
       if (BcFluidUtil.isVanillaWater(state)) {
          return false;
       }
 
       // Own sources must not be replaced or a column eats itself downward and never spreads sideways; own
       // flowing states stay replaceable because BcGaseousFluidPhysics moves gas up by replacing them.
-      if (!state.isEmpty() && this.isSame(state.getType()) && state.isSource()) {
+      if (!state.isEmpty() && this.isSameFluid(state.getType()) && state.isSource()) {
          return false;
       }
 
-      return !state.isEmpty() && !this.isSame(state.getType()) ? false : this.isSame(fluid);
+      return !state.isEmpty() && !this.isSameFluid(state.getType()) ? false : this.isSameFluid(fluid);
    }
 
+   //? if < 26.4 {
    @Override
    public Optional<SoundEvent> getPickupSound() {
       return Optional.of(SoundEvents.BUCKET_FILL);
    }
+   //?}
 
    //? if >= 1.21.10 {
    @Override
@@ -161,7 +209,6 @@ public abstract class BcOilFluid extends FlowingFluid implements BcFluidPhysicsH
    //? if >= 1.21.10 {
    @Override
    public void tick(ServerLevel level, BlockPos pos, BlockState state, FluidState fluidState) {
-      this.clearSpreadCache();
       if (this.holder.props.gaseous()) {
          BcGaseousFluidPhysics.tick(this, level, pos, state, fluidState);
       } else {
@@ -180,7 +227,6 @@ public abstract class BcOilFluid extends FlowingFluid implements BcFluidPhysicsH
    }
    //?} else {
    /*public void tick(Level level, BlockPos pos, FluidState fluidState) {
-      this.clearSpreadCache();
       ServerLevel serverLevel = (ServerLevel) level;
       BlockState state = level.getBlockState(pos);
       if (this.holder.props.gaseous()) {
@@ -213,10 +259,6 @@ public abstract class BcOilFluid extends FlowingFluid implements BcFluidPhysicsH
 
    @Override
    public Map<Direction, FluidState> getSpread(ServerLevel level, BlockPos pos, BlockState state) {
-      if (this.spreadCache != null) {
-         return this.spreadCache;
-      }
-
       Map<Direction, FluidState> result;
       if (this.holder.props.gaseous()) {
          result = BcGaseousFluidPhysics.getSpread(this, level, pos, state);
@@ -225,7 +267,6 @@ public abstract class BcOilFluid extends FlowingFluid implements BcFluidPhysicsH
          result = BcLiquidFluidPhysics.enhanceSpread(this, level, pos, state, map);
       }
 
-      this.spreadCache = result;
       return result;
    }
 
@@ -241,6 +282,19 @@ public abstract class BcOilFluid extends FlowingFluid implements BcFluidPhysicsH
 
       return super.getNewLiquid(level, pos, state);
    }
+
+   //? if < 1.21.10 {
+   /*// 1.21.1's FlowingFluid takes a Level here; route it to the ServerLevel versions above (fluids only spread server-side).
+   @Override
+   protected Map<Direction, FluidState> getSpread(Level level, BlockPos pos, BlockState state) {
+      return this.getSpread((ServerLevel) level, pos, state);
+   }
+
+   @Override
+   protected FluidState getNewLiquid(Level level, BlockPos pos, BlockState state) {
+      return this.getNewLiquid((ServerLevel) level, pos, state);
+   }
+   *///?}
 
    @Override
    public float getHeight(FluidState fluidState, BlockGetter level, BlockPos pos) {
@@ -266,6 +320,7 @@ public abstract class BcOilFluid extends FlowingFluid implements BcFluidPhysicsH
       return flow;
    }
 
+   //? if < 26.4 {
    public static final class Flowing extends BcOilFluid {
       public Flowing(BcOilFluid.Holder holder) {
          super(holder);
@@ -287,6 +342,7 @@ public abstract class BcOilFluid extends FlowingFluid implements BcFluidPhysicsH
          return false;
       }
    }
+   //?}
 
    public static final class Holder {
       public BcFluidWorldProperties props;
@@ -351,14 +407,6 @@ public abstract class BcOilFluid extends FlowingFluid implements BcFluidPhysicsH
             this.flammableFlag
          );
          this.props = newProps;
-         if (this.still instanceof BcOilFluid stillFluid) {
-            stillFluid.invalidateSpreadCache();
-         }
-
-         if (this.flowing instanceof BcOilFluid flowingFluid) {
-            flowingFluid.invalidateSpreadCache();
-         }
-
          if (newProps.flammable() && !wasFlammable && this.block != null) {
             net.fabricmc.fabric.api.registry.FlammableBlockRegistry.getDefaultInstance().add(this.block, 200, 200);
          }
@@ -377,6 +425,7 @@ public abstract class BcOilFluid extends FlowingFluid implements BcFluidPhysicsH
       }
    }
 
+   //? if < 26.4 {
    public static final class Source extends BcOilFluid {
       public Source(BcOilFluid.Holder holder) {
          super(holder);
@@ -392,4 +441,5 @@ public abstract class BcOilFluid extends FlowingFluid implements BcFluidPhysicsH
          return true;
       }
    }
+   //?}
 }

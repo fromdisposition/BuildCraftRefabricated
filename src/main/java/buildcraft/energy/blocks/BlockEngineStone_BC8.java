@@ -87,14 +87,4 @@ public class BlockEngineStone_BC8 extends BlockEngineBase_BC8 {
    private InteractionResult openGui(BlockState state, Level level, BlockPos pos, Player player) {
       return EngineBlockGui.open(level, pos, player, TileEngineStone_BC8.class);
    }
-
-   //? if < 1.21.10 {
-   /*@Override
-   protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-      if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof TileEngineStone_BC8 tile) {
-         tile.preRemoveSideEffects(pos, state);
-      }
-      super.onRemove(state, level, pos, newState, movedByPiston);
-   }
-   *///?}
 }

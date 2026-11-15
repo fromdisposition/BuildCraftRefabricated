@@ -44,7 +44,7 @@ public final class FluidContainerAliases {
 
    static {
       registerProvider((fluidStack, sink) -> {
-         Item bucket = fluidStack.getFluid().getBucket();
+         Item bucket = buildcraft.lib.fluid.FluidCompat.bucket(fluidStack.getFluid());
          if (bucket != null && bucket != Items.AIR) {
             sink.accept(new ItemStack(bucket));
          }

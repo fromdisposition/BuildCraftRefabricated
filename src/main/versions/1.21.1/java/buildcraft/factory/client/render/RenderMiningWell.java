@@ -6,31 +6,21 @@
 
 package buildcraft.factory.client.render;
 
-import buildcraft.api.properties.BuildCraftProperties;
-import buildcraft.factory.BCFactoryBlocks;
 import buildcraft.factory.tile.TileMiningWell;
-import buildcraft.lib.client.render.BCLibRenderTypes;
-import buildcraft.lib.client.render.tile.LedRenderUtil;
-import buildcraft.lib.client.render.tile.RenderPartCube;
+import buildcraft.lib.client.render.GeometrySink;
 import buildcraft.lib.misc.SpriteUtil;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.PoseStack.Pose;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 public class RenderMiningWell implements BlockEntityRenderer<TileMiningWell> {
-   private static final Identifier BLOCKS_ATLAS_TEXTURE = Identifier.withDefaultNamespace("textures/atlas/blocks.png");
    private static final Identifier SHAFT_TEXTURE = Identifier.fromNamespaceAndPath("buildcraftfactory", "block/mining_well/tube");
-   private static final RenderPartCube LED_POWER = new RenderPartCube();
-   private static final RenderPartCube LED_STATUS = new RenderPartCube();
    private final TextureAtlasSprite shaftSprite;
+   private final MiningWellRenderState state = new MiningWellRenderState();
 
    public RenderMiningWell(BlockEntityRendererProvider.Context context) {
       this.shaftSprite = SpriteUtil.getSprite(SHAFT_TEXTURE);
@@ -38,29 +28,8 @@ public class RenderMiningWell implements BlockEntityRenderer<TileMiningWell> {
 
    @Override
    public void render(TileMiningWell tile, float partialTick, PoseStack poseStack, MultiBufferSource buffers, int light, int overlay) {
-      BlockState blockState = tile.getBlockState();
-      Direction facing = blockState.is(BCFactoryBlocks.MINING_WELL) ? blockState.getValue(BuildCraftProperties.BLOCK_FACING) : Direction.NORTH;
-      float percentFilled = tile.getPercentFilledForRender();
-      int powerColour = LedRenderUtil.energyColour(percentFilled);
-      boolean working = tile.hasWork();
-      int statusColour = LedRenderUtil.stateColour(working, !tile.isComplete() && !working);
-
-      poseStack.pushPose();
-      LedRenderUtil.setFacePosition(LED_POWER, facing, 0.0125, 0.15625, 0.34375);
-      LedRenderUtil.setFacePosition(LED_STATUS, facing, 0.0125, 0.28125, 0.34375);
-      Direction skipFace = facing.getOpposite();
-      VertexConsumer led = buffers.getBuffer(BCLibRenderTypes.led());
-      Pose pose = poseStack.last();
-      LedRenderUtil.render(LED_POWER, pose, led, skipFace, powerColour);
-      LedRenderUtil.render(LED_STATUS, pose, led, skipFace, statusColour);
-
-      double shaftLength = tile.getLength(partialTick);
-      if (shaftLength > 0.0) {
-         VertexConsumer shaft = buffers.getBuffer(BCLibRenderTypes.entityTranslucent(BLOCKS_ATLAS_TEXTURE));
-         MinerShaftBer.renderShaft(poseStack.last(), shaft, tile.getBlockPos(), this.shaftSprite, (float) shaftLength);
-      }
-
-      poseStack.popPose();
+      FactoryRenderGeometry.extractMiningWell(tile, this.state, partialTick);
+      FactoryRenderGeometry.renderMiningWell(this.state, tile.getBlockPos(), this.shaftSprite, poseStack, GeometrySink.of(buffers));
    }
 
    @Override
@@ -76,8 +45,5 @@ public class RenderMiningWell implements BlockEntityRenderer<TileMiningWell> {
    @Override
    public boolean shouldRender(TileMiningWell blockEntity, Vec3 cameraPosition) {
       return MinerShaftBer.shouldRender(blockEntity, cameraPosition);
-   }
-
-   static {
    }
 }

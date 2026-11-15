@@ -7,9 +7,8 @@
 package buildcraft.builders.client.render;
 
 import buildcraft.builders.tile.TileQuarry;
+import buildcraft.lib.client.render.GeometrySink;
 import buildcraft.lib.client.render.tile.BcBlockEntityRenderer;
-import buildcraft.lib.client.render.tile.LedRenderUtil;
-import buildcraft.lib.client.render.tile.RenderPartCube;
 //? if < 26.1 {
 /*import buildcraft.lib.client.render.laser.LaserBatch;
 import net.minecraft.world.phys.Vec3;
@@ -18,18 +17,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider.Context;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.core.Direction;
-import net.minecraft.world.level.block.HorizontalDirectionalBlock;
-import net.minecraft.world.level.block.state.BlockState;
 
 public class RenderQuarry extends BcBlockEntityRenderer<TileQuarry, QuarryRenderState> {
-   private static final double LED_INSET = 0.025;
-   private static final double ENERGY_OFFSET = 0.09375;
-   private static final double STATE_OFFSET = 0.21875;
-   private static final double Y = 0.84375;
-   private static final RenderPartCube[] LED_ENERGY = new RenderPartCube[4];
-   private static final RenderPartCube[] LED_STATE = new RenderPartCube[4];
-
    public RenderQuarry(Context context) {
    }
 
@@ -40,31 +29,12 @@ public class RenderQuarry extends BcBlockEntityRenderer<TileQuarry, QuarryRender
 
    @Override
    protected void extract(TileQuarry tile, QuarryRenderState state, float partialTick) {
-      BlockState blockState = tile.getBlockState();
-      Direction front = blockState.hasProperty(HorizontalDirectionalBlock.FACING)
-         ? blockState.getValue(HorizontalDirectionalBlock.FACING)
-         : Direction.NORTH;
-      state.rear = front.getOpposite();
-      boolean hasPower = tile.hasPower();
-      boolean hasTask = tile.isMining();
-      state.energyColour = LedRenderUtil.energyColour((float)tile.getBattery().getStored() / tile.getBattery().getCapacity());
-      state.stateColour = LedRenderUtil.stateColour(hasPower && hasTask, !hasPower && hasTask);
+      BuildersRenderGeometry.extractQuarry(tile, state);
    }
 
    @Override
    public void submit(QuarryRenderState renderState, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState cameraState) {
-      poseStack.pushPose();
-
-      for (int i = 0; i < 4; i++) {
-         Direction dir = Direction.from2DDataValue(i);
-         if (dir != renderState.rear) {
-            Direction skipFace = dir.getOpposite();
-            LedRenderUtil.submit(poseStack, collector, LED_ENERGY[i], skipFace, renderState.energyColour);
-            LedRenderUtil.submit(poseStack, collector, LED_STATE[i], skipFace, renderState.stateColour);
-         }
-      }
-
-      poseStack.popPose();
+      BuildersRenderGeometry.renderQuarryLeds(renderState, poseStack, GeometrySink.collector(collector));
 
       //? if < 26.1 {
       /*// 1.21.10/1.21.11: the world-render path (BCBuildersWorldRenderer.renderAllQuarries) draws the frame/drill
@@ -97,14 +67,4 @@ public class RenderQuarry extends BcBlockEntityRenderer<TileQuarry, QuarryRender
       return 256;
    }
    *///?}
-
-   static {
-      for (int i = 0; i < 4; i++) {
-         Direction face = Direction.from2DDataValue(i);
-         LED_ENERGY[i] = new RenderPartCube();
-         LED_STATE[i] = new RenderPartCube();
-         LedRenderUtil.setFacePosition(LED_ENERGY[i], face, LED_INSET, ENERGY_OFFSET, Y);
-         LedRenderUtil.setFacePosition(LED_STATE[i], face, LED_INSET, STATE_OFFSET, Y);
-      }
-   }
 }

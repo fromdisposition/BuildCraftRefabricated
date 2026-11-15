@@ -6,7 +6,6 @@
 
 package buildcraft.robotics.client.render;
 
-import buildcraft.lib.client.model.MutableQuad;
 import buildcraft.lib.client.render.BCLibRenderTypes;
 import buildcraft.robotics.item.ItemRobot;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -62,11 +61,9 @@ public class RobotItemModel implements ItemModel {
       private static void draw(Identifier texture, PoseStack poseStack, SubmitNodeCollector collector, int light) {
          poseStack.pushPose();
          poseStack.translate(0.5, 0.5, 0.5);
-         collector.submitCustomGeometry(poseStack, BCLibRenderTypes.entityCutout(RenderRobot.tex(texture)), (pose, buffer) -> {
-            for (MutableQuad face : RenderRobot.FACES) {
-               face.colourf(1.0F, 1.0F, 1.0F, 1.0F).lighti(light).render(pose, buffer);
-            }
-         });
+         collector.submitCustomGeometry(
+            poseStack, BCLibRenderTypes.entityCutout(RobotRenderGeometry.tex(texture)), (pose, buffer) -> RobotRenderGeometry.renderFaces(pose, buffer, 1.0F, light)
+         );
          poseStack.popPose();
       }
 

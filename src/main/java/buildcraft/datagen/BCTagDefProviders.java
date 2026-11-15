@@ -68,6 +68,10 @@ public final class BCTagDefProviders {
          for (BCAssetDefs.Tag tag : BCAssetDefs.TAGS_FLUID) {
             var builder = builder(TagKey.create(Registries.FLUID, Identifier.parse(tag.id())));
             for (String value : tag.values()) {
+               if (value.endsWith("_flowing") && !net.minecraft.core.registries.BuiltInRegistries.FLUID.containsKey(Identifier.parse(value))) {
+                  continue;
+               }
+
                if (value.startsWith("#")) {
                   builder.addTag(TagKey.create(Registries.FLUID, Identifier.parse(value.substring(1))));
                } else if (value.startsWith("?")) {

@@ -23,8 +23,6 @@ import buildcraft.lib.fluid.stack.FluidStack;
 import buildcraft.lib.misc.AdvancementUtil;
 import buildcraft.lib.misc.BlockDropsUtil;
 import buildcraft.lib.misc.BlockUtil;
-import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
-import net.minecraft.server.level.ServerPlayer;
 import com.mojang.authlib.GameProfile;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -35,7 +33,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.Map.Entry;
 import java.util.stream.Collectors;
 import javax.annotation.Nullable;
@@ -43,28 +40,21 @@ import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup.Provider;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.material.Fluid;
 import buildcraft.lib.nbt.BcValueIn;
 import buildcraft.lib.nbt.BcValueOut;
-//? if >= 1.21.10 {
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
-//?}
+import buildcraft.lib.misc.MessageUtil;
+import buildcraft.lib.nbt.BcOwnerNbt;
+import buildcraft.lib.tile.BcBaseBlockEntity;
 
-public class TileFloodGate extends BlockEntity implements IDebuggable {
+public class TileFloodGate extends BcBaseBlockEntity implements IDebuggable {
    private static final Direction[] SEARCH_NORMAL = new Direction[]{Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
    private static final Direction[] SEARCH_GASEOUS = new Direction[]{Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
    private static final int[] REBUILD_DELAYS = new int[]{16, 32, 64, 128, 256};
@@ -208,14 +198,7 @@ public class TileFloodGate extends BlockEntity implements IDebuggable {
             this.lastSyncedAmount = currentAmount;
             this.lastSyncedFluid = currentIdentity;
             this.setChanged();
-            if (this.level instanceof ServerLevel level) {
-               Packet<?> packet = this.getUpdatePacket();
-               if (packet != null) {
-                  for (ServerPlayer player : PlayerLookup.tracking(level, this.getBlockPos())) {
-                     player.connection.send(packet);
-                  }
-               }
-            }
+            MessageUtil.sendUpdateToTrackingPlayers(this);
          }
 
          if (this.fluidTank.getAmountMb() >= 1000) {
@@ -260,54 +243,22 @@ public class TileFloodGate extends BlockEntity implements IDebuggable {
       }
    }
 
-   //? if >= 1.21.10 {
    @Override
-   //?}
    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
       if (this.level != null && !this.level.isClientSide()) {
          this.dropTankContents(pos);
       }
 
-      //? if >= 1.21.10 {
       super.preRemoveSideEffects(pos, state);
-      //?}
    }
 
    private void dropTankContents(BlockPos pos) {
       BlockDropsUtil.dropAndDrainFluidShards(this.level, pos, this.fluidTank);
    }
 
-   //? if >= 1.21.10 {
    @Override
-   protected void saveAdditional(ValueOutput output) {
-      super.saveAdditional(output);
-      this.writeData(new BcValueOut(output));
-   }
-
-   @Override
-   public void loadAdditional(ValueInput input) {
-      super.loadAdditional(input);
-      buildcraft.lib.tile.BcBlockEntity.guardTileRead(this, () -> this.readData(new BcValueIn(input)));
-   }
-   //?} else {
-   /*protected void saveAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-      super.saveAdditional(tag, registries);
-      this.writeData(new BcValueOut(tag, registries));
-   }
-
-   protected void loadAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-      super.loadAdditional(tag, registries);
-      buildcraft.lib.tile.BcBlockEntity.guardTileRead(this, () -> this.readData(new BcValueIn(tag, registries)));
-   }
-   *///?}
-
    protected void writeData(BcValueOut output) {
-      if (this.owner != null && BcAuth.id(this.owner) != null) {
-         output.putString("ownerUUID", BcAuth.id(this.owner).toString());
-         if (BcAuth.name(this.owner) != null) {
-            output.putString("ownerName", BcAuth.name(this.owner));
-         }
-      }
+      BcOwnerNbt.write(output, this.owner);
 
       byte sides = 0;
 
@@ -321,15 +272,9 @@ public class TileFloodGate extends BlockEntity implements IDebuggable {
       this.fluidTank.serialize(output);
    }
 
+   @Override
    protected void readData(BcValueIn input) {
-      String ownerUuid = input.getStringOr("ownerUUID", "");
-      if (!ownerUuid.isEmpty()) {
-         try {
-            this.owner = new GameProfile(UUID.fromString(ownerUuid), input.getStringOr("ownerName", "Unknown"));
-         } catch (IllegalArgumentException e) {
-            this.owner = null;
-         }
-      }
+      this.owner = BcOwnerNbt.read(input, this.owner);
 
       // 61 = DOWN|NORTH|SOUTH|WEST|EAST bitmask, matching the field's default.
       byte sides = input.getByteOr("openSides", (byte)61);
@@ -346,7 +291,18 @@ public class TileFloodGate extends BlockEntity implements IDebuggable {
    }
 
    public void onLoad() {
-      this.syncOpenSidesToBlockState();
+      BlockState state = this.getBlockState();
+      if (state.getBlock() instanceof BlockFloodGate) {
+         this.openSides.clear();
+
+         for (Entry<Direction, Property<Boolean>> entry : BlockFloodGate.CONNECTED_MAP.entrySet()) {
+            if (state.getValue(entry.getValue())) {
+               this.openSides.add(entry.getKey());
+            }
+         }
+
+         this.onSidesToggled();
+      }
    }
 
    private void syncOpenSidesToBlockState() {
@@ -366,16 +322,6 @@ public class TileFloodGate extends BlockEntity implements IDebuggable {
             this.onSidesToggled();
          }
       }
-   }
-
-   @Override
-   public CompoundTag getUpdateTag(Provider registries) {
-      return this.saveCustomOnly(registries);
-   }
-
-   @Override
-   public Packet<ClientGamePacketListener> getUpdatePacket() {
-      return ClientboundBlockEntityDataPacket.create(this);
    }
 
    @Override

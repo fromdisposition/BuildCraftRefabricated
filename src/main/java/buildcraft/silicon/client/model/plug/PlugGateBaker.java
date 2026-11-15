@@ -13,19 +13,12 @@ import buildcraft.silicon.client.model.key.KeyPlugGate;
 import buildcraft.silicon.gate.GateVariant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.resources.Identifier;
 
 public class PlugGateBaker implements IPluggableStaticBaker<KeyPlugGate> {
    public static final PlugGateBaker INSTANCE = new PlugGateBaker();
-   private static final Map<KeyPlugGate, List<BakedQuad>> cached = new ConcurrentHashMap<>();
-
-   public static void onModelBake() {
-      cached.clear();
-   }
 
    private TextureAtlasSprite getSprite(String path) {
       return BcTextureAtlases.getBlockSprite(Identifier.parse(path));
@@ -33,10 +26,6 @@ public class PlugGateBaker implements IPluggableStaticBaker<KeyPlugGate> {
 
    @Override
    public List<BakedQuad> bake(KeyPlugGate key) {
-      return cached.computeIfAbsent(key, this::bakeUncached);
-   }
-
-   private List<BakedQuad> bakeUncached(KeyPlugGate key) {
       // Bakes only the static body; PlugGateRenderer draws the on/off indicator live to avoid duplicate
       // identical-coordinate geometry Z-fighting on pipe-mounted gates.
       List<BakedQuad> quads = new ArrayList<>();

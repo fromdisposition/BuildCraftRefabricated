@@ -26,6 +26,11 @@ public class ClientDebuggables {
    public static final List<String> SERVER_LEFT = new ArrayList<>();
    public static final List<String> SERVER_RIGHT = new ArrayList<>();
 
+   public static void clear() {
+      SERVER_LEFT.clear();
+      SERVER_RIGHT.clear();
+   }
+
    @Nullable
    public static IDebuggable getDebuggableObject(@Nullable HitResult mouseOver) {
       Minecraft mc = Minecraft.getInstance();

@@ -25,4 +25,12 @@ public enum ClientSnapshots {
    public void onSnapshotReceived(Snapshot snapshot) {
       this.cache.put(snapshot.key, snapshot);
    }
+
+   public void clear() {
+      this.cache.clear();
+   }
+
+   public void clearPending() {
+      this.cache.clearPending();
+   }
 }

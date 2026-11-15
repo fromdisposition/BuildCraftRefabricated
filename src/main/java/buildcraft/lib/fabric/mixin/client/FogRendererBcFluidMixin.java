@@ -2,6 +2,8 @@ package buildcraft.lib.fabric.mixin.client;
 
 import buildcraft.lib.client.fluid.BcFluidFogEnvironment;
 import buildcraft.lib.client.fluid.FluidWorldRenderer;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import java.util.List;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.fog.FogRenderer;
@@ -13,7 +15,6 @@ import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(FogRenderer.class)
@@ -44,8 +45,8 @@ public class FogRendererBcFluidMixin {
       }
    }
 
-   @Redirect(method = "computeFogColor", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getWaterVision()F"))
-   private float buildcraft$skipWaterVisionForBcFluids(LocalPlayer player) {
-      return FluidWorldRenderer.skipWaterVision(player) ? 0.0F : player.getWaterVision();
+   @WrapOperation(method = "computeFogColor", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getWaterVision()F"))
+   private float buildcraft$skipWaterVisionForBcFluids(LocalPlayer player, Operation<Float> original) {
+      return FluidWorldRenderer.skipWaterVision(player) ? 0.0F : original.call(player);
    }
 }

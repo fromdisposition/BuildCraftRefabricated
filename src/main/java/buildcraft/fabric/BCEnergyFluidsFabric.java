@@ -98,8 +98,14 @@ public final class BCEnergyFluidsFabric {
       BcOilFluid.Holder holder = new BcOilFluid.Holder(
          props, baseName, heat, baseDensity, baseViscosity, boilPoint, baseSpread, texLight, texDark, stickyFlag, flammableFlag
       );
+      //? if >= 26.4 {
+      /*// One Fluid per oil on 26.4+: "flowing" is the same object, a non-source state of it.
+      holder.still = BCRegistries.registerFluid("buildcraftenergy", regName, new BcOilFluid(holder));
+      holder.flowing = holder.still;
+      *///?} else {
       holder.still = BCRegistries.registerFluid("buildcraftenergy", regName, new BcOilFluid.Source(holder));
       holder.flowing = BCRegistries.registerFluid("buildcraftenergy", regName + "_flowing", new BcOilFluid.Flowing(holder));
+      //?}
       ResourceKey<Block> blockKey = ResourceKey.create(Registries.BLOCK, id);
       holder.block = (Block)Registry.register(
          BuiltInRegistries.BLOCK,

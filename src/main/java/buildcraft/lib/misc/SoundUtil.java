@@ -17,7 +17,11 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.Level;
+//? if >= 26.4 {
+/*import net.minecraft.world.level.block.sounds.BlockSoundSet;
+*///?} else {
 import net.minecraft.world.level.block.SoundType;
+//?}
 import net.minecraft.world.level.block.state.BlockState;
 
 public class SoundUtil {
@@ -26,15 +30,30 @@ public class SoundUtil {
    }
 
    public static void playBlockPlace(Level world, BlockPos pos, BlockState state) {
+      //? if >= 26.4 {
+      /*BlockSoundSet sounds = state.getSounds(world);
+      float volume = (sounds.volume() + 1.0F) / 2.0F;
+      float pitch = sounds.pitch() * 0.8F;
+      sounds.placeSound().ifPresent(sound -> world.playSound(null, pos, sound.value(), SoundSource.BLOCKS, volume, pitch));
+      *///?} else {
       SoundType soundType = state.getSoundType();
       float volume = (soundType.getVolume() + 1.0F) / 2.0F;
       float pitch = soundType.getPitch() * 0.8F;
       world.playSound(null, pos, soundType.getPlaceSound(), SoundSource.BLOCKS, volume, pitch);
+      //?}
    }
 
    public static void playSlideSound(Level level, BlockPos pos, BlockState state, InteractionResult result) {
       if (result != InteractionResult.PASS) {
+         //? if >= 26.4 {
+         /*BlockSoundSet soundType = state.getSounds(level);
+         float baseVolume = soundType.volume();
+         float basePitch = soundType.pitch();
+         *///?} else {
          SoundType soundType = state.getSoundType();
+         float baseVolume = soundType.getVolume();
+         float basePitch = soundType.getPitch();
+         //?}
          SoundEvent event;
          if (result != InteractionResult.SUCCESS && result != InteractionResult.CONSUME) {
             event = SoundEvents.PISTON_EXTEND;
@@ -42,14 +61,13 @@ public class SoundUtil {
             event = SoundEvents.PISTON_CONTRACT;
          }
 
-         float volume = (soundType.getVolume() + 1.0F) / 2.0F;
-         float pitch = soundType.getPitch() * 0.8F;
+         float volume = (baseVolume + 1.0F) / 2.0F;
+         float pitch = basePitch * 0.8F;
          level.playSound(null, pos, event, SoundSource.BLOCKS, volume, pitch);
       }
    }
 
    public static void playChangeColour(Level level, BlockPos pos, @Nullable DyeColor colour) {
-      SoundType soundType = SoundType.SLIME_BLOCK;
       SoundEvent soundEvent;
       if (colour == null) {
          soundEvent = SoundEvents.BUCKET_EMPTY;
@@ -57,8 +75,8 @@ public class SoundUtil {
          soundEvent = SoundEvents.SLIME_SQUISH;
       }
 
-      float volume = (soundType.getVolume() + 1.0F) / 2.0F;
-      float pitch = soundType.getPitch() * 0.8F;
+      float volume = 1.0F;
+      float pitch = 0.8F;
       level.playSound(null, pos, soundEvent, SoundSource.BLOCKS, volume, pitch);
    }
 
@@ -71,7 +89,7 @@ public class SoundUtil {
    }
 
    private static SoundEvent bucketEmptySound(Fluid fluid) {
-      if (fluid == Fluids.LAVA || fluid == Fluids.FLOWING_LAVA) {
+      if (buildcraft.lib.fluid.FluidCompat.isLava(fluid)) {
          return SoundEvents.BUCKET_EMPTY_LAVA;
       }
 
@@ -79,7 +97,7 @@ public class SoundUtil {
    }
 
    private static SoundEvent bucketFillSound(Fluid fluid) {
-      if (fluid == Fluids.LAVA || fluid == Fluids.FLOWING_LAVA) {
+      if (buildcraft.lib.fluid.FluidCompat.isLava(fluid)) {
          return SoundEvents.BUCKET_FILL_LAVA;
       }
 

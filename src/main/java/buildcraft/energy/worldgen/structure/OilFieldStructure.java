@@ -144,7 +144,7 @@ public final class OilFieldStructure extends Structure {
       for (int dx = -r; dx <= r; dx += r) {
          for (int dz = -r; dz <= r; dz += r) {
             int h = context.chunkGenerator()
-               .getBaseHeight(x + dx, z + dz, net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG, context.heightAccessor(), context.randomState());
+               .getFirstFreeHeight(x + dx, z + dz, net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG, context.heightAccessor(), context.randomState());
             minH = Math.min(minH, h);
             maxH = Math.max(maxH, h);
          }

@@ -1,12 +1,8 @@
 package buildcraft.lib.fabric.transfer;
 
+import buildcraft.core.BCCoreItems;
 import buildcraft.lib.fabric.transfer.fluid.FragileFluidContainerStorage;
-import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
-import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
-import net.minecraft.world.item.ItemStack;
-import org.jspecify.annotations.Nullable;
 
 public final class ItemFluidNativeFallbacks {
    private static boolean registered;
@@ -17,11 +13,7 @@ public final class ItemFluidNativeFallbacks {
    public static synchronized void register() {
       if (!registered) {
          registered = true;
-         FluidStorage.ITEM.registerFallback(ItemFluidNativeFallbacks::resolveItemFluid);
+         FluidStorage.ITEM.registerForItems((stack, context) -> FragileFluidContainerStorage.of(context), BCCoreItems.FRAGILE_FLUID_CONTAINER);
       }
-   }
-
-   private static @Nullable Storage<FluidVariant> resolveItemFluid(ItemStack stack, ContainerItemContext context) {
-      return FragileFluidContainerStorage.of(context);
    }
 }

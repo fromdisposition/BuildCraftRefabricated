@@ -6,6 +6,7 @@
 
 package buildcraft.lib.misc;
 
+import java.util.Collection;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
@@ -17,12 +18,13 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 public class MessageUtil {
    public static void sendUpdateToTrackingPlayers(BlockEntity be) {
       if (be.getLevel() instanceof ServerLevel level) {
-         Packet<?> packet = be.getUpdatePacket();
+         Collection<ServerPlayer> trackers = PlayerLookup.tracking(level, be.getBlockPos());
+         Packet<?> packet = trackers.isEmpty() ? null : be.getUpdatePacket();
          if (packet == null) {
             return;
          }
 
-         for (ServerPlayer player : PlayerLookup.tracking(level, be.getBlockPos())) {
+         for (ServerPlayer player : trackers) {
             player.connection.send(packet);
          }
       }

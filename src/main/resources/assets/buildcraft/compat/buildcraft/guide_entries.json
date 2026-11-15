@@ -1123,13 +1123,6 @@
       "tag_subtype": "pipe_plug",
       "statement": "buildcraft:pulsar.single"
     },
-    "config/json_insn_format": {
-      "type": "external",
-      "book": "buildcraftlib:config",
-      "tag_type": "config",
-      "tag_subtype": "resourcepack",
-      "title": "json_insn_format"
-    },
     "config/guide_page_format": {
       "type": "external",
       "book": "buildcraftlib:config",

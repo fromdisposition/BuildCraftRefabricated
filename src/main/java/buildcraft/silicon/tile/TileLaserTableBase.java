@@ -18,11 +18,7 @@ import java.util.Collection;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -107,16 +103,6 @@ public abstract class TileLaserTableBase extends BcBlockEntity implements ILaser
       this.power = input.getLongOr("power", 0L);
       this.avgPowerClient = input.getLongOr("avg_power", 0L);
       input.read("items", CompoundTag.CODEC).ifPresent(tag -> this.itemManager.deserializeNBT(tag));
-   }
-
-   @Override
-   public CompoundTag getUpdateTag(Provider registries) {
-      return this.saveCustomOnly(registries);
-   }
-
-   @Override
-   public Packet<ClientGamePacketListener> getUpdatePacket() {
-      return ClientboundBlockEntityDataPacket.create(this);
    }
 
    @Override

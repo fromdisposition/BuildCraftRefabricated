@@ -6,10 +6,8 @@
 
 package buildcraft.lib.client;
 
-import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Map;
-import java.util.Set;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.resources.language.I18n;
@@ -19,7 +17,6 @@ import net.minecraft.world.level.ItemLike;
 
 public class BCTooltips {
    private static final Map<Item, String> TOOLTIPS = new IdentityHashMap<>();
-   private static final Set<Item> DEV_ONLY = Collections.newSetFromMap(new IdentityHashMap<>());
 
    private BCTooltips() {
    }
@@ -43,10 +40,6 @@ public class BCTooltips {
             } else {
                lines.add(Component.translatable(resolved).withStyle(ChatFormatting.GRAY));
             }
-         }
-
-         if (DEV_ONLY.contains(stack.getItem())) {
-            lines.add(Component.translatable("tip.dev_only").withStyle(ChatFormatting.RED));
          }
       });
    }

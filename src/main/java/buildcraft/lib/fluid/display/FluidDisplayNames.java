@@ -31,7 +31,7 @@ public final class FluidDisplayNames {
    }
 
    public static String descriptionIdFor(Fluid fluid) {
-      if (fluid == null || fluid.isSame(Fluids.EMPTY)) {
+      if (fluid == null || buildcraft.lib.fluid.FluidCompat.same(fluid, Fluids.EMPTY)) {
          return "block.minecraft.air";
       }
       Identifier key = BuiltInRegistries.FLUID.getKey(fluid);
@@ -74,7 +74,7 @@ public final class FluidDisplayNames {
          return fromAttributes;
       }
 
-      Item bucket = fluid.getBucket();
+      Item bucket = buildcraft.lib.fluid.FluidCompat.bucket(fluid);
       if (bucket != null && bucket != Items.AIR) {
          ItemStack bucketStack = new ItemStack(bucket);
          Component bucketName = bucketStack.getHoverName();

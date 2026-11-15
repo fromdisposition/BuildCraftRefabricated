@@ -42,7 +42,11 @@ public final class BCItemModelBackportProvider implements DataProvider {
       CachedOutput cache, java.util.List<CompletableFuture<?>> futures, String id, String baseRef, java.util.Map<Integer, String> entries
    ) {
       Identifier itemId = Identifier.parse(id);
-      JsonObject existing = readClasspathJson("/assets/" + itemId.getNamespace() + "/models/item/" + itemId.getPath() + ".json");
+      JsonObject existing = BCAssetDefs.FLAT_ITEM_MODELS.stream()
+         .filter(flat -> flat.id().equals(id))
+         .findFirst()
+         .map(flat -> BCAssetProvider.model(flat.parent(), java.util.Map.of("layer0", flat.texture())))
+         .orElseGet(() -> readClasspathJson("/assets/" + itemId.getNamespace() + "/models/item/" + itemId.getPath() + ".json"));
       com.google.gson.JsonArray overrides = new com.google.gson.JsonArray();
       if (entries != null) {
          entries.forEach((threshold, ref) -> {

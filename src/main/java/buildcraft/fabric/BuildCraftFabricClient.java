@@ -8,11 +8,15 @@ import buildcraft.factory.platform.BCFactoryFabricClient;
 import buildcraft.lib.fabric.client.BCClientBlockEntityLifecycleEvents;
 import buildcraft.lib.fabric.client.BlockOutlineRegistration;
 import buildcraft.lib.fabric.client.PictureInPictureRegistration;
-import buildcraft.lib.marker.MarkerCache;
 import buildcraft.robotics.platform.BCRoboticsFabricClient;
 import buildcraft.silicon.platform.BCSiliconFabricClient;
 import buildcraft.transport.platform.BCTransportFabricClient;
 import net.fabricmc.api.ClientModInitializer;
+//? if >= 26.1 {
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
+//?} else {
+/*import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
+*///?}
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 
 public class BuildCraftFabricClient implements ClientModInitializer {
@@ -20,10 +24,17 @@ public class BuildCraftFabricClient implements ClientModInitializer {
    public void onInitializeClient() {
       BCClientBlockEntityLifecycleEvents.init();
       // Per-dimension client caches would show ghost markers from the previous world; the server re-sends on join.
-      ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-         MarkerCache.onClientDisconnect();
-         buildcraft.robotics.zone.ZonePlannerMapColours.clearSession();
-      });
+      ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
+         if (client.getConnection() == null || client.getConnection() == handler) {
+            BcClientSession.reset();
+         }
+      }));
+      ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> BcClientSession.reset());
+      //? if >= 26.1 {
+      ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> BcClientSession.onLevelChange());
+      //?} else {
+      /*ClientWorldEvents.AFTER_CLIENT_WORLD_CHANGE.register((client, world) -> BcClientSession.onLevelChange());
+      *///?}
       BCClientRegistriesFabric.register();
       BCNetworkingRegistryClient.registerClient();
       BCCoreFabricClient.init();

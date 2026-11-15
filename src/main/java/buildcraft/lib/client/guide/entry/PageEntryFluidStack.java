@@ -6,7 +6,7 @@
 
 package buildcraft.lib.client.guide.entry;
 
-import buildcraft.api.registry.IScriptableRegistry;
+import buildcraft.lib.misc.OptionallyDisabled;
 import buildcraft.lib.fabric.BcRegistryUtil;
 import buildcraft.lib.client.guide.GuiGuide;
 import buildcraft.lib.client.guide.GuideManager;
@@ -63,7 +63,7 @@ public class PageEntryFluidStack extends PageValueType<FluidStackValueFilter> {
    }
 
    @Override
-   public IScriptableRegistry.OptionallyDisabled<PageEntry<FluidStackValueFilter>> deserialize(Identifier name, JsonObject json, JsonDeserializationContext ctx) {
+   public OptionallyDisabled<PageEntry<FluidStackValueFilter>> deserialize(Identifier name, JsonObject json, JsonDeserializationContext ctx) {
       if (!json.has("fluid")) {
          throw new JsonSyntaxException("Expected a 'fluid' string for fluid_stack entry " + json);
       }
@@ -72,11 +72,11 @@ public class PageEntryFluidStack extends PageValueType<FluidStackValueFilter> {
       Identifier loc = Identifier.parse(str);
       Fluid fluid = BcRegistryUtil.getFluid(loc);
       if (fluid == null) {
-         return new IScriptableRegistry.OptionallyDisabled<>("Unknown fluid '" + str + "'");
+         return new OptionallyDisabled<>("Unknown fluid '" + str + "'");
       }
 
       FluidStackValueFilter filter = new FluidStackValueFilter(new FluidStack(fluid, 1));
-      return new IScriptableRegistry.OptionallyDisabled<>(new PageEntry<>(this, name, json, filter));
+      return new OptionallyDisabled<>(new PageEntry<>(this, name, json, filter));
    }
 
    @Override

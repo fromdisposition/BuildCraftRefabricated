@@ -6,6 +6,7 @@
 
 package buildcraft.lib.block;
 
+import buildcraft.lib.tile.BcBaseBlockEntity;
 import buildcraft.lib.tile.BcBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionResult;
@@ -36,7 +37,7 @@ final class BcTileBlocks {
    }
 
    static void preRemove(BlockState state, Level level, BlockPos pos, BlockState newState) {
-      if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof BcBlockEntity tile) {
+      if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof BcBaseBlockEntity tile) {
          tile.preRemoveSideEffects(pos, state);
       }
    }

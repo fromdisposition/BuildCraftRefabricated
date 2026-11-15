@@ -23,6 +23,7 @@ public final class PipeModelKey {
    /** Bitmask by face ordinal: sides connected to a TILE (not another pipe) — those tube ends are open. */
    public final int tileConnections;
    private final int hash;
+   private PipeBaseCutoutKey bodyKey;
 
    public PipeModelKey(PipeDefinition definition, PipeFaceTex center, PipeFaceTex[] sides, float[] connected, DyeColor colour, int tileConnections) {
       this.definition = definition;
@@ -70,6 +71,15 @@ public final class PipeModelKey {
 
    public EnumPipeColourType getColourType() {
       return this.definition != null ? this.definition.getColourType() : EnumPipeColourType.TRANSLUCENT;
+   }
+
+   public PipeBaseCutoutKey bodyKey() {
+      PipeBaseCutoutKey key = this.bodyKey;
+      if (key == null) {
+         this.bodyKey = key = new PipeBaseCutoutKey(this);
+      }
+
+      return key;
    }
 
    static {

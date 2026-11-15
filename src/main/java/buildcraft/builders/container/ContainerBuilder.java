@@ -96,7 +96,11 @@ public class ContainerBuilder extends ContainerBCTile<TileBuilder> {
 
       for (int sy = 0; sy < 3; sy++) {
          for (int sx = 0; sx < 9; sx++) {
+            //? if >= 26.4 {
+            /*this.addSlot(new Slot(slotContainer, 1 + sx + sy * 9, 8 + sx * 18, 72 + sy * 18, Slot.Section.CONTAINER));
+            *///?} else {
             this.addSlot(new Slot(slotContainer, 1 + sx + sy * 9, 8 + sx * 18, 72 + sy * 18));
+            //?}
          }
       }
 
@@ -423,7 +427,11 @@ public class ContainerBuilder extends ContainerBCTile<TileBuilder> {
 
    private static class SnapshotInputSlot extends Slot {
       public SnapshotInputSlot(Container container, int index, int x, int y) {
+         //? if >= 26.4 {
+         /*super(container, index, x, y, Slot.Section.CONTAINER);
+         *///?} else {
          super(container, index, x, y);
+         //?}
       }
 
       @Override

@@ -21,7 +21,6 @@ import buildcraft.api.transport.pipe.PipeFlow;
 import buildcraft.api.transport.IWireManager;
 import buildcraft.api.transport.pluggable.PipePluggable;
 import buildcraft.lib.misc.NBTUtilBC;
-import buildcraft.transport.client.model.PipeModelCacheBase;
 import buildcraft.transport.wire.SavedDataWireSystems;
 import buildcraft.transport.client.model.key.PipeModelKey;
 import java.util.EnumMap;
@@ -46,7 +45,6 @@ public final class Pipe implements IPipe, IDebuggable {
    private DyeColor colour = null;
    private boolean updateMarked = true;
    private PipeModelKey cachedModelKey;
-   private PipeModelCacheBase.PipeBaseCutoutKey cachedCutoutKey;
    private final EnumMap<Direction, Float> connected = new EnumMap<>(Direction.class);
    private final EnumMap<Direction, IPipe.ConnectedType> types = new EnumMap<>(Direction.class);
 
@@ -398,20 +396,6 @@ public final class Pipe implements IPipe, IDebuggable {
 
    public void invalidateModelKey() {
       this.cachedModelKey = null;
-      this.cachedCutoutKey = null;
-   }
-
-   public PipeModelCacheBase.PipeBaseCutoutKey getCutoutKey() {
-      if (this.cachedCutoutKey == null) {
-         PipeModelKey model = this.getModel();
-         if (model == null) {
-            return null;
-         }
-
-         this.cachedCutoutKey = new PipeModelCacheBase.PipeBaseCutoutKey(model);
-      }
-
-      return this.cachedCutoutKey;
    }
 
    @Override

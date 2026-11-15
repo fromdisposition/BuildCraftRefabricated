@@ -31,7 +31,7 @@ public class KeyPlugLens extends PluggableModelKey {
    public int getTintColour() {
       // BakedQuads carry no per-vertex colour on 26.x, so the baker's per-vertex tint is lost through baking; falls back to the default blue.
       if (this.colour != null) {
-         return 0xFF000000 | this.colour.getTextureDiffuseColor() & 0xFFFFFF;
+         return 0xFF000000 | buildcraft.lib.misc.ColourUtil.getTextureDiffuseColor(this.colour) & 0xFFFFFF;
       }
 
       return DEFAULT_GLASS_ARGB;

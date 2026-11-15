@@ -15,13 +15,17 @@ import buildcraft.lib.gui.GuiIcon;
 import buildcraft.lib.gui.ISimpleDrawable;
 import buildcraft.lib.gui.pos.GuiRectangle;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public abstract class GuidePart {
    public static final int INDENT_WIDTH = 16;
    public static final int LINE_HEIGHT = 16;
    protected final GuiGuide gui;
    private IFontRenderer fontRenderer;
+   private IFontRenderer wrapFont;
+   private final Map<String, String[]> wrapCache = new HashMap<>();
    protected boolean wasHovered = false;
    protected boolean wasIconHovered = false;
    protected boolean didRender = false;
@@ -65,7 +69,6 @@ public abstract class GuidePart {
 
       String toRender = line.text;
       ISimpleDrawable icon = line.startIcon;
-      FormatString next = FormatString.split(line.text);
       int neededSpace = this.fontRenderer != null ? this.fontRenderer.getFontHeight(line.text) : 9;
       if (icon != null) {
          neededSpace = Math.max(LINE_HEIGHT, neededSpace);
@@ -81,16 +84,13 @@ public abstract class GuidePart {
       List<GuidePart.WrapSegment> segments = new ArrayList<>();
       GuidePart.PagePosition cursor = current;
 
-      while (next != null) {
-         FormatString[] strings = this.fontRenderer != null ? next.wrap(this.fontRenderer, allowedWidth) : new FormatString[]{next};
-         String text = strings[0].getFormatted();
+      for (String text : this.wrapLine(line.text, allowedWidth)) {
          int _y = y + cursor.pixel;
          int _w = this.fontRenderer != null ? this.fontRenderer.getStringWidth(text) : text.length() * 6;
          int rowTop = _y - 5;
          GuiRectangle rect = new GuiRectangle(_x - 2, rowTop, _w + 4, LINE_HEIGHT);
          boolean rendered = cursor.page == pageRenderIndex;
          segments.add(new GuidePart.WrapSegment(text, rect, _y, rowTop, _w, rendered));
-         next = strings.length == 1 ? null : strings[1];
          int fontHeight = this.fontRenderer != null ? this.fontRenderer.getFontHeight(text) : 9;
          cursor = cursor.nextLine(fontHeight + 3, height);
       }
@@ -147,6 +147,25 @@ public abstract class GuidePart {
       int fontHeight = this.fontRenderer != null ? this.fontRenderer.getFontHeight(toRender) : 9;
       int additional = 16 - fontHeight - 3;
       return current.nextLine(additional, height);
+   }
+
+   private String[] wrapLine(String text, int allowedWidth) {
+      if (this.wrapFont != this.fontRenderer) {
+         this.wrapFont = this.fontRenderer;
+         this.wrapCache.clear();
+      }
+
+      return this.wrapCache.computeIfAbsent(allowedWidth + ":" + text, k -> {
+         List<String> rows = new ArrayList<>();
+         FormatString next = FormatString.split(text);
+         while (next != null) {
+            FormatString[] strings = this.fontRenderer != null ? next.wrap(this.fontRenderer, allowedWidth) : new FormatString[]{next};
+            rows.add(strings[0].getFormatted());
+            next = strings.length == 1 ? null : strings[1];
+         }
+
+         return rows.toArray(new String[0]);
+      });
    }
 
    protected GuidePart.PagePosition renderLines(Iterable<PageLine> lines, GuidePart.PagePosition part, int x, int y, int width, int height, int index) {

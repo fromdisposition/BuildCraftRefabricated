@@ -8,7 +8,7 @@ package buildcraft.lib.client.guide.entry;
 
 import buildcraft.api.core.BCLog;
 import buildcraft.lib.fabric.BcRegistryUtil;
-import buildcraft.api.registry.IScriptableRegistry;
+import buildcraft.lib.misc.OptionallyDisabled;
 import buildcraft.lib.client.guide.GuiGuide;
 import buildcraft.lib.client.guide.GuideManager;
 import buildcraft.lib.client.guide.data.JsonTypeTags;
@@ -71,7 +71,7 @@ public class PageEntryItemStack extends PageValueType<ItemStackValueFilter> {
    }
 
    @Override
-   public IScriptableRegistry.OptionallyDisabled<PageEntry<ItemStackValueFilter>> deserialize(Identifier name, JsonObject json, JsonDeserializationContext ctx) {
+   public OptionallyDisabled<PageEntry<ItemStackValueFilter>> deserialize(Identifier name, JsonObject json, JsonDeserializationContext ctx) {
       if (!json.has("stack")) {
          throw new JsonSyntaxException("Expected either a string or an object for 'stack', but got nothing for " + json);
       }
@@ -93,12 +93,12 @@ public class PageEntryItemStack extends PageValueType<ItemStackValueFilter> {
       Identifier loc = Identifier.parse(str);
       Item item = BcRegistryUtil.getItem(loc);
       if (item == null) {
-         return new IScriptableRegistry.OptionallyDisabled<>("Unknown item '" + str + "' (from stack '" + json.get("stack").getAsString() + "')");
+         return new OptionallyDisabled<>("Unknown item '" + str + "' (from stack '" + json.get("stack").getAsString() + "')");
       }
 
       ItemStack stack = new ItemStack(item);
       ItemStackValueFilter filter = new ItemStackValueFilter(new ItemStackKey(stack), false, false);
-      return new IScriptableRegistry.OptionallyDisabled<>(new PageEntry<>(this, name, json, filter));
+      return new OptionallyDisabled<>(new PageEntry<>(this, name, json, filter));
    }
 
    @Override
@@ -147,10 +147,10 @@ public class PageEntryItemStack extends PageValueType<ItemStackValueFilter> {
    }
 
    @Override
-   public IScriptableRegistry.OptionallyDisabled<Object> createLink(String to, ProfilerFiller prof) {
-      IScriptableRegistry.OptionallyDisabled<ItemStack> stackq = MarkdownPageLoader.parseItemStack(to);
+   public OptionallyDisabled<Object> createLink(String to, ProfilerFiller prof) {
+      OptionallyDisabled<ItemStack> stackq = MarkdownPageLoader.parseItemStack(to);
       return stackq.isPresent()
-         ? new IScriptableRegistry.OptionallyDisabled<>(PageLinkStack.item(true, stackq.get(), prof))
-         : new IScriptableRegistry.OptionallyDisabled<>(stackq.getDisabledReason());
+         ? new OptionallyDisabled<>(PageLinkStack.item(true, stackq.get(), prof))
+         : new OptionallyDisabled<>(stackq.getDisabledReason());
    }
 }

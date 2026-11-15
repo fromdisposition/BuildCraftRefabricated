@@ -190,7 +190,7 @@ public class Ledger_Neptune implements IGuiElement, IInteractionElement {
       }
 
       double maxDiff = Math.max(this.maxWidth - CLOSED_WIDTH, this.maxHeight - CLOSED_HEIGHT);
-      double ldgDiff = Mth.clamp(maxDiff / 5.0, 1.0, 15.0);
+      double ldgDiff = Math.clamp(maxDiff / 5.0, 1.0, 15.0);
       this.currentWidth = approach(this.currentWidth, targetWidth, ldgDiff);
       this.currentHeight = approach(this.currentHeight, targetHeight, ldgDiff);
    }

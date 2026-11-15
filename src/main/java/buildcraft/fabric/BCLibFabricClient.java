@@ -39,7 +39,6 @@ public final class BCLibFabricClient {
    public static void init() {
       FluidDisplayNamesClient.register();
       BcFluidFogProfiles.loadFromClasspath();
-      BCReloadFabric.initClient();
       registerColorBlindAutoWatcher();
       AdvDebugRenderer.register();
       GuiConfigManager.init(GamePaths.BUILDCRAFT_CONFIG_DIR.resolve("buildcraftrefabricated-gui-state.json"));

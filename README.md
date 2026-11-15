@@ -4,14 +4,15 @@ An unofficial Fabric port of BuildCraft for modern Minecraft: pipes, engines, th
 
 | Minecraft | Support | Fabric Loader | Fabric API | Java |
 |-----------|---------|---------------|------------|------|
-| 26.3 | Mainline | 0.20.1+ | 0.166.2+26.3 | 25 |
-| 26.2 | LTS | 0.20.1+ | 0.161.0+26.2 | 25 |
-| 26.1.x | LTS | 0.20.1+ | 0.155.3+26.1.2 | 25 |
-| 1.21.11 | Maintenance | 0.20.1+ | 0.141.6+1.21.11 | 21 |
-| 1.21.10 | Maintenance | 0.20.1+ | 0.138.4+1.21.10 | 21 |
-| 1.21.1 | Legacy | 0.20.1+ | 0.116.18+1.21.1 | 21 |
+| 26.4 | Mainline | 0.20.1+ | 0.169.3+26.4 | 25 |
+| 26.3 | LTS | 0.20.1+ | 0.169.0+26.3 | 25 |
+| 26.2 | Maintenance | 0.20.1+ | 0.161.1+26.2 | 25 |
+| 26.1.x | Maintenance | 0.20.1+ | 0.155.4+26.1.2 | 25 |
+| 1.21.11 | Legacy | 0.20.1+ | 0.141.7+1.21.11 | 21 |
+| 1.21.10 | Legacy | 0.20.1+ | 0.138.4+1.21.10 | 21 |
+| 1.21.1 | Legacy | 0.20.1+ | 0.116.19+1.21.1 | 21 |
 
-All six versions are built from the same source tree and get the same fixes. Anything older than 1.21.1 is not planned. Bug reports go to the [issue tracker](https://github.com/fromdisposition/BuildCraftRefabricated/issues).
+All seven versions are built from the same source tree and get the same fixes. Anything older than 1.21.1 is not planned. Bug reports go to the [issue tracker](https://github.com/fromdisposition/BuildCraftRefabricated/issues).
 
 ## What's in the port
 
@@ -48,10 +49,10 @@ cd BuildCraftRefabricated
 That builds every Minecraft line at once (on Windows use `.\gradlew.bat`). Building a single line is faster:
 
 ```sh
-./gradlew :26.3:build
+./gradlew :26.4:build
 ```
 
-Stonecutter drives one node per line (`1.21.1`, `1.21.10`, `1.21.11`, `26.1`, `26.2`, `26.3`). Each jar lands in `versions/<line>/build/libs/` as `BCRefabricated-<yy.M.d>+mc<version>.jar`, versioned by build date.
+Stonecutter drives one node per line (`1.21.1`, `1.21.10`, `1.21.11`, `26.1`, `26.2`, `26.3`, `26.4`). Each jar lands in `versions/<line>/build/libs/` as `BCRefabricated-<yy.M.d>+mc<version>.jar`, versioned by build date.
 
 ## Credits
 

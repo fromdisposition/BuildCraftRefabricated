@@ -13,7 +13,6 @@ public final class BCUnifiedClientConfig {
    }
 
    public static void onDisplayConfigReloaded() {
-      PipeBaseModelGenStandard.clearSpriteCaches();
       PipeBaseModelGenStandard.onColorBlindToggle();
    }
 }

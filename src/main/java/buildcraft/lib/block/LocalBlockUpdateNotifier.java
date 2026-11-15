@@ -53,10 +53,6 @@ public class LocalBlockUpdateNotifier {
       }
    }
 
-   private static void dispatch(Level level, BlockPos pos, BlockState oldState, BlockState newState) {
-      dispatch(level, pos, oldState, newState, 0);
-   }
-
    private static void dispatch(Level level, BlockPos pos, BlockState oldState, BlockState newState, int flags) {
       LocalBlockUpdateNotifier notifier = instanceMap.get(level);
       if (notifier != null) {

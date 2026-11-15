@@ -106,7 +106,11 @@ public enum CropHandlerPlantable implements ICropHandler {
    public boolean harvestCrop(Level world, BlockPos pos, NonNullList<ItemStack> drops) {
       if (!world.isClientSide() && world instanceof ServerLevel serverLevel) {
          BlockState state = world.getBlockState(pos);
+         //? if >= 26.4 {
+         /*Block.getDrops(state, serverLevel, pos, world.getBlockEntity(pos), null, ItemStack.EMPTY).forEach(drops::add);
+         *///?} else {
          Block.getDrops(state, serverLevel, pos, world.getBlockEntity(pos)).forEach(drops::add);
+         //?}
          world.destroyBlock(pos, false);
          return !drops.isEmpty();
       } else {

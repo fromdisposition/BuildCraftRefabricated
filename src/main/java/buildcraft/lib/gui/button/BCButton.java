@@ -20,7 +20,12 @@ public abstract class BCButton extends AbstractButton {
       super(x, y, width, height, message);
    }
 
-   //? if >= 26.1 {
+   //? if >= 26.4 {
+   /*@Override
+   protected void extractContents(GuiGraphicsExtractor graphics) {
+      this.drawButtonContent(new BCGraphics(graphics), graphics.mouseX(), graphics.mouseY(), graphics.partialTicks());
+   }
+   *///?} else if >= 26.1 {
    @Override
    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
       this.drawButtonContent(new BCGraphics(graphics), mouseX, mouseY, partialTick);

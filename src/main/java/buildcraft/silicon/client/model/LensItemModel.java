@@ -130,14 +130,14 @@ public class LensItemModel implements ItemModel {
          layer.setQuads(net.minecraft.client.resources.model.geometry.ItemQuads.split(quads));
          //? if >= 26.1 {
          // Layer tint 0 supplies the dye for the tintIndex-0 overlay quads; the item pipeline ignores per-vertex colour.
-         int lensTint = colour != null ? 0xFF000000 | colour.getTextureDiffuseColor() & 0xFFFFFF : 0xFF3F76E4;
+         int lensTint = colour != null ? 0xFF000000 | buildcraft.lib.misc.ColourUtil.getTextureDiffuseColor(colour) & 0xFFFFFF : 0xFF3F76E4;
          layer.tintLayers().add(lensTint);
          //?} else {
          /*// 1.21.10/1.21.11: dye reaches the GUI via tint layer 0 (prepareTintLayers(int)[] here, not 26.1's
          // tintLayers() IntList). CRUCIAL: the < 26.1 BakedQuad carries NO render type (the 26.x MaterialInfo
          // does), so the layer's render type MUST be set explicitly — without it the layer renders with the
          // wrong/default type and the whole lens breaks. cutout matches what 26.x bakes (cutoutBlockItemSheet).
-         int lensTint = colour != null ? 0xFF000000 | colour.getTextureDiffuseColor() & 0xFFFFFF : 0xFF3F76E4;
+         int lensTint = colour != null ? 0xFF000000 | buildcraft.lib.misc.ColourUtil.getTextureDiffuseColor(colour) & 0xFFFFFF : 0xFF3F76E4;
          layer.prepareTintLayers(1)[0] = lensTint;
          layer.setRenderType(buildcraft.lib.client.render.BCLibRenderTypes.cutoutBlockSheet());
          *///?}

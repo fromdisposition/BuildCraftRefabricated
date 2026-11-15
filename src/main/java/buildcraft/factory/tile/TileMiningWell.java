@@ -51,7 +51,7 @@ public class TileMiningWell extends TileMiner {
    @Override
    protected int getShaftCollisionLengthBlocks() {
       BlockPos tip = this.currentPos != null ? this.currentPos : this.shaftTipPos;
-      return tip == null ? 0 : Math.max(0, this.worldPosition.getY() - tip.getY());
+      return tip == null ? 0 : this.lengthDownTo(tip.getY());
    }
 
    private long nextColumnScanTick = Long.MIN_VALUE;
@@ -148,7 +148,7 @@ public class TileMiningWell extends TileMiner {
          return false;
       }
 
-      return !(this.level instanceof ServerLevel serverLevel) || BlockUtil.canMachineBreak(serverLevel, pos, this.getOwner());
+      return !(this.level instanceof ServerLevel serverLevel) || BlockUtil.canMachineBreakCached(serverLevel, pos, this.getOwner());
    }
 
    private void applyColumnState(@Nullable BlockPos target, @Nullable BlockPos shaftTip) {

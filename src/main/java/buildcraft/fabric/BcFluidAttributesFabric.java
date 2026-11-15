@@ -45,6 +45,8 @@ public final class BcFluidAttributesFabric {
    public static void register(Fluid still, Fluid flowing, boolean gaseous) {
       FluidVariantAttributeHandler handler = gaseous ? GASEOUS : LIQUID;
       FluidVariantAttributes.register(still, handler);
-      FluidVariantAttributes.register(flowing, handler);
+      if (flowing != still) {
+         FluidVariantAttributes.register(flowing, handler);
+      }
    }
 }

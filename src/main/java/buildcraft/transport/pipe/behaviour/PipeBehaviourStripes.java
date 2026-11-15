@@ -252,7 +252,7 @@ public class PipeBehaviourStripes extends PipeBehaviour implements IStripesActiv
             }
 
             int offsetHash = offset.hashCode();
-            if (world instanceof ServerLevel serverLevel && !BlockUtil.canMachineBreak(serverLevel, offset, this.pipe.getHolder().getOwner())) {
+            if (world instanceof ServerLevel serverLevel && !BlockUtil.canMachineBreakCached(serverLevel, offset, this.pipe.getHolder().getOwner())) {
                world.destroyBlockProgress(offsetHash, offset, -1);
                return;
             }

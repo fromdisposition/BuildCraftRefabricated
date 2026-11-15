@@ -10,6 +10,8 @@ import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 //? if < 26.1 {
 /*import buildcraft.fabric.fluid.BcFluidTags;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.sugar.Local;
 import it.unimi.dsi.fastutil.objects.Object2DoubleMap;
 import java.util.Set;
 import net.minecraft.tags.FluidTags;
@@ -20,7 +22,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 *///?}
 
 // Stands in for Fabric's EntityFluidInteractionRegistry (WATER_LIKE), absent from the 1.21.x Fabric API.
@@ -46,21 +47,20 @@ public abstract class EntityBcFluidPhysicsMixin {
       }
    }
 
-   @Inject(method = "isEyeInFluid", at = @At("HEAD"), cancellable = true)
-   private void buildcraft$bcLiquidEye(TagKey<Fluid> tag, CallbackInfoReturnable<Boolean> cir) {
-      if (tag == FluidTags.WATER && this.fluidOnEyes.contains(BcFluidTags.BC_LIQUIDS)) {
-         cir.setReturnValue(true);
-      }
+   @ModifyReturnValue(method = "isEyeInFluid", at = @At("RETURN"))
+   private boolean buildcraft$bcLiquidEye(boolean original, @Local(argsOnly = true) TagKey<Fluid> tag) {
+      return original || tag == FluidTags.WATER && this.fluidOnEyes.contains(BcFluidTags.BC_LIQUIDS);
    }
 
-   @Inject(method = "getFluidHeight", at = @At("HEAD"), cancellable = true)
-   private void buildcraft$bcLiquidHeight(TagKey<Fluid> tag, CallbackInfoReturnable<Double> cir) {
+   @ModifyReturnValue(method = "getFluidHeight", at = @At("RETURN"))
+   private double buildcraft$bcLiquidHeight(double original, @Local(argsOnly = true) TagKey<Fluid> tag) {
       if (tag == FluidTags.WATER) {
          double bcHeight = this.fluidHeight.getDouble(BcFluidTags.BC_LIQUIDS);
          if (bcHeight > 0.0) {
-            cir.setReturnValue(Math.max(this.fluidHeight.getDouble(FluidTags.WATER), bcHeight));
+            return Math.max(original, bcHeight);
          }
       }
+      return original;
    }
    *///?}
 }

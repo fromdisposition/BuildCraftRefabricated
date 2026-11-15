@@ -9,6 +9,7 @@ package buildcraft.silicon.client;
 import buildcraft.api.core.BCDebugging;
 import buildcraft.api.core.BCLog;
 import buildcraft.lib.misc.ItemStackKey;
+import buildcraft.silicon.client.model.plug.PlugBakerFacade;
 import buildcraft.silicon.plug.FacadeBlockStateInfo;
 import buildcraft.silicon.plug.FacadeStateManager;
 import java.util.ArrayList;
@@ -23,8 +24,12 @@ import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.Map.Entry;
 import net.minecraft.client.Minecraft;
+//? if >= 1.21.10 {
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+//?} else {
+/*import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.world.level.block.Block;
+*///?}
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -39,7 +44,12 @@ public class FacadeDeduplicator {
    private static final RandomSource RANDOM = RandomSource.create(42L);
    private static volatile Map<ItemStackKey, List<FacadeBlockStateInfo>> computedRedirects = Map.of();
 
+   //? if >= 1.21.10 {
    public static void deduplicateVisuallyIdentical(Map<BlockState, BlockStateModel> blockStateModels) {
+   //?} else {
+   /*// 1.21.1 has no post-bake block-state model map; models come from the BlockModelShaper instead.
+   public static void deduplicateVisuallyIdentical() {
+   *///?}
       SortedMap<BlockState, FacadeBlockStateInfo> currentValid = FacadeStateManager.validFacadeStates;
       Map<ItemStackKey, List<FacadeBlockStateInfo>> currentStackFacades = FacadeStateManager.stackFacades;
       BCLog.logger.info("[silicon.facade] Starting visual deduplication of " + currentValid.size() + " facade states...");
@@ -52,11 +62,15 @@ public class FacadeDeduplicator {
          for (Entry<BlockState, FacadeBlockStateInfo> entry : currentValid.entrySet()) {
             FacadeBlockStateInfo info = entry.getValue();
             if (info.isVisible) {
+               //? if >= 1.21.10 {
                BlockStateModel model = blockStateModels.get(info.state);
+               //?} else {
+               /*BakedModel model = modelFor(info.state);
+               *///?}
                if (model == null) {
                   nullFingerprints++;
                } else {
-                  String fingerprint = computeTextureFingerprint(model);
+                  String fingerprint = computeTextureFingerprint(info.state, model);
                   if (fingerprint == null) {
                      nullFingerprints++;
                   } else {
@@ -126,17 +140,26 @@ public class FacadeDeduplicator {
 
          int extraRedirects = 0;
 
+         //? if >= 1.21.10 {
          for (Entry<BlockState, BlockStateModel> modelEntry : blockStateModels.entrySet()) {
             BlockState state = modelEntry.getKey();
+         //?} else {
+         /*for (Block block : BuiltInRegistries.BLOCK) {
+            BlockState state = block.defaultBlockState();
+         *///?}
             if (!nextValid.containsKey(state)) {
                Item blockItem = state.getBlock().asItem();
                if (blockItem != Items.AIR && state == state.getBlock().defaultBlockState()) {
                   ItemStack requiredStack = new ItemStack(blockItem);
                   ItemStackKey stackKey = new ItemStackKey(requiredStack);
                   if (!nextStackFacades.containsKey(stackKey) && !nextStackRedirects.containsKey(stackKey)) {
+                     //? if >= 1.21.10 {
                      BlockStateModel model = modelEntry.getValue();
+                     //?} else {
+                     /*BakedModel model = modelFor(state);
+                     *///?}
                      if (model != null) {
-                        String fingerprint = computeTextureFingerprint(model);
+                        String fingerprint = computeTextureFingerprint(state, model);
                         if (fingerprint != null) {
                            FacadeBlockStateInfo match = seen.get(fingerprint);
                            if (match != null) {
@@ -201,27 +224,30 @@ public class FacadeDeduplicator {
       }
    }
 
-   private static String computeTextureFingerprint(BlockStateModel model) {
+   //? if >= 1.21.10 {
+   private static String computeTextureFingerprint(BlockState state, BlockStateModel model) {
+   //?} else {
+   /*private static String computeTextureFingerprint(BlockState state, BakedModel model) {
+   *///?}
       try {
          // Fingerprint keys on the sprite set only, direction-agnostic: states differing merely in which face shows
          // which sprite (e.g. mushroom blocks: 64 states) collapse into one facade; recipes still resolve via the redirect map.
-         Set<String> textures = new LinkedHashSet<>();
+         List<BakedQuad> quads = new ArrayList<>();
 
          for (Direction dir : Direction.values()) {
-            for (BakedQuad quad : getQuadsFromModel(model, dir)) {
-               //? if >= 26.1 {
-               textures.add(quad.materialInfo().sprite().contents().name().toString());
-               //?} else {
-               /*textures.add(quad.sprite().contents().name().toString());
-               *///?}
-            }
+            quads.addAll(PlugBakerFacade.getQuadsFromModel(model, state, dir, RANDOM));
          }
 
-         for (BakedQuad quad : getQuadsFromModel(model, null)) {
+         quads.addAll(PlugBakerFacade.getQuadsFromModel(model, state, null, RANDOM));
+         Set<String> textures = new LinkedHashSet<>();
+
+         for (BakedQuad quad : quads) {
             //? if >= 26.1 {
             textures.add(quad.materialInfo().sprite().contents().name().toString());
-            //?} else {
+            //?} else if >= 1.21.10 {
             /*textures.add(quad.sprite().contents().name().toString());
+            *///?} else {
+            /*textures.add(quad.getSprite().contents().name().toString());
             *///?}
          }
 
@@ -241,15 +267,9 @@ public class FacadeDeduplicator {
       }
    }
 
-   private static List<BakedQuad> getQuadsFromModel(BlockStateModel model, Direction side) {
-      List<BlockStateModelPart> parts = new ArrayList<>();
-      model.collectParts(RANDOM, parts);
-      List<BakedQuad> result = new ArrayList<>();
-
-      for (BlockStateModelPart part : parts) {
-         result.addAll(part.getQuads(side));
-      }
-
-      return result;
+   //? if < 1.21.10 {
+   /*private static BakedModel modelFor(BlockState state) {
+      return Minecraft.getInstance().getModelManager().getBlockModelShaper().getBlockModel(state);
    }
+   *///?}
 }

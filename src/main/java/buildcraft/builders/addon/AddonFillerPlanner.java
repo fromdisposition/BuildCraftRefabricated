@@ -40,6 +40,8 @@ public class AddonFillerPlanner extends Addon implements ISingleAddon, IFillerSt
    @Nullable
    public Template.BuildingInfo buildingInfo;
    private List<BlockPos> cachedPreviewPositions = Collections.emptyList();
+   @Nullable
+   private IFastAddonRenderer<AddonFillerPlanner> renderer;
 
    public List<BlockPos> getCachedPreviewPositions() {
       return this.cachedPreviewPositions;
@@ -82,7 +84,11 @@ public class AddonFillerPlanner extends Addon implements ISingleAddon, IFillerSt
 
    @Override
    public IFastAddonRenderer<AddonFillerPlanner> getRenderer() {
-      return new AddonDefaultRenderer<AddonFillerPlanner>(BCBuildersSprites.FILLER_PLANNER).then(new AddonRendererFillerPlanner());
+      if (this.renderer == null) {
+         this.renderer = new AddonDefaultRenderer<AddonFillerPlanner>(BCBuildersSprites.FILLER_PLANNER).then(new AddonRendererFillerPlanner());
+      }
+
+      return this.renderer;
    }
 
    @Override

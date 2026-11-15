@@ -31,7 +31,7 @@ public final class FluidBlockPlacement {
 
    public static boolean tryPlaceFluid(FluidStack resource, @Nullable Player player, Level level, InteractionHand hand, BlockPos pos) {
       FluidStack stack = resource.copyWithAmount(1000);
-      if (stack.isEmpty() || stack.getFluid().isSame(Fluids.EMPTY)) {
+      if (stack.isEmpty() || buildcraft.lib.fluid.FluidCompat.same(stack.getFluid(), Fluids.EMPTY)) {
          return false;
       }
 
@@ -45,8 +45,13 @@ public final class FluidBlockPlacement {
       BlockPlaceContext context = new BlockPlaceContext(level, player, hand, handItem, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
       BlockState destBlockState = level.getBlockState(pos);
       boolean isDestReplaceable = destBlockState.canBeReplaced(context);
+      //? if >= 26.4 {
+      /*boolean canDestContainFluid = destBlockState.getBlock() instanceof LiquidBlockContainer lbc
+         && lbc.canPlaceLiquid(player, level, pos, destBlockState, stack.getFluid().defaultFluidState());
+      *///?} else {
       boolean canDestContainFluid = destBlockState.getBlock() instanceof LiquidBlockContainer lbc
          && lbc.canPlaceLiquid(player, level, pos, destBlockState, stack.getFluid());
+      //?}
       if (!destBlockState.isAir() && !isDestReplaceable && !canDestContainFluid) {
          return false;
       }

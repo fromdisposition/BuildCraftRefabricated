@@ -56,7 +56,7 @@ final class BcGaseousFluidPhysics {
          if (gaseousCanMaybePassThrough(host, level, pos, state, Direction.UP, abovePos, aboveState, aboveFluid)) {
             FluidState newAboveFluid = host.getNewLiquid(level, abovePos, aboveState);
             Fluid newAboveType = newAboveFluid.getType();
-            if (aboveFluid.canBeReplacedWith(level, abovePos, newAboveType, Direction.UP) && gaseousCanHoldFluid(level, abovePos, aboveState, newAboveType)) {
+            if (buildcraft.lib.fluid.FluidCompat.canBeReplacedWith(aboveFluid, level, abovePos, newAboveFluid, Direction.UP) && gaseousCanHoldFluid(level, abovePos, aboveState, newAboveType)) {
                host.spreadTo(level, abovePos, aboveState, Direction.UP, newAboveFluid);
                if (gaseousSourceNeighborCount(host, level, pos) >= 3) {
                   spreadToSides(host, level, pos, fluidState, host.getSpread(level, pos, state));
@@ -121,7 +121,7 @@ final class BcGaseousFluidPhysics {
          BlockPos relativePos = mutablePos.setWithOffset(pos, direction);
          BlockState blockState = level.getBlockState(relativePos);
          FluidState fluidState = blockState.getFluidState();
-         if (fluidState.getType().isSame(self) && gaseousCanPassThroughWall(direction, level, pos, state, relativePos, blockState)) {
+         if (buildcraft.lib.fluid.FluidCompat.same(fluidState.getType(), self) && gaseousCanPassThroughWall(direction, level, pos, state, relativePos, blockState)) {
             highestNeighbor = Math.max(highestNeighbor, fluidState.getAmount());
          }
       }
@@ -129,12 +129,12 @@ final class BcGaseousFluidPhysics {
       BlockPos belowPos = mutablePos.setWithOffset(pos, Direction.DOWN);
       BlockState belowState = level.getBlockState(belowPos);
       FluidState belowFluid = belowState.getFluidState();
-      if (!belowFluid.isEmpty() && belowFluid.getType().isSame(self) && gaseousCanPassThroughWall(Direction.DOWN, level, pos, state, belowPos, belowState)) {
-         return host.self().getFlowing(8, true);
+      if (!belowFluid.isEmpty() && buildcraft.lib.fluid.FluidCompat.same(belowFluid.getType(), self) && gaseousCanPassThroughWall(Direction.DOWN, level, pos, state, belowPos, belowState)) {
+         return buildcraft.lib.fluid.FluidCompat.flowing(host.self(), 8, true);
       }
 
       int amount = highestNeighbor - host.getDropOff(level);
-      return amount <= 0 ? Fluids.EMPTY.defaultFluidState() : host.self().getFlowing(amount, false);
+      return amount <= 0 ? Fluids.EMPTY.defaultFluidState() : buildcraft.lib.fluid.FluidCompat.flowing(host.self(), amount, false);
    }
 
    static float getHeight(FluidState fluidState, BlockGetter level, BlockPos pos) {
@@ -159,14 +159,14 @@ final class BcGaseousFluidPhysics {
       for (Direction direction : Plane.HORIZONTAL) {
          blockPos.setWithOffset(pos, direction);
          FluidState neighbourFluid = level.getFluidState(blockPos);
-         if (neighbourFluid.getType().isSame(fluidState.getType()) || neighbourFluid.isEmpty()) {
+         if (buildcraft.lib.fluid.FluidCompat.same(neighbourFluid.getType(), fluidState.getType()) || neighbourFluid.isEmpty()) {
             float neighborHeight = neighbourFluid.isEmpty() ? 0.0F : neighbourFluid.getOwnHeight();
             float distance = 0.0F;
             if (neighborHeight == 0.0F) {
                if (!BlockUtil.blocksMotion(level.getBlockState(blockPos))) {
                   BlockPos aboveNeighbor = blockPos.above();
                   FluidState aboveNeighborState = level.getFluidState(aboveNeighbor);
-                  if (aboveNeighborState.getType().isSame(fluidState.getType())) {
+                  if (buildcraft.lib.fluid.FluidCompat.same(aboveNeighborState.getType(), fluidState.getType())) {
                      neighborHeight = aboveNeighborState.getOwnHeight();
                      if (neighborHeight > 0.0F) {
                         distance = fluidState.getOwnHeight() - (neighborHeight - 0.8888889F);
@@ -185,7 +185,7 @@ final class BcGaseousFluidPhysics {
       }
 
       Vec3 flow = new Vec3(flowX, 0.0, flowZ);
-      if (fluidState.getValue(FlowingFluid.FALLING)) {
+      if (buildcraft.lib.fluid.FluidCompat.isFalling(fluidState)) {
          if (flow.lengthSqr() > 1.0E-8) {
             flow = flow.normalize().add(0.0, 6.0, 0.0);
          } else {
@@ -198,7 +198,7 @@ final class BcGaseousFluidPhysics {
 
    private static void spreadToSides(BcFluidPhysicsHost host, ServerLevel level, BlockPos pos, FluidState fluidState, Map<Direction, FluidState> spread) {
       int spreadAmount = fluidState.getAmount() - host.getDropOff(level);
-      if (fluidState.getValue(FlowingFluid.FALLING)) {
+      if (buildcraft.lib.fluid.FluidCompat.isFalling(fluidState)) {
          spreadAmount = 7;
       }
 
@@ -214,7 +214,7 @@ final class BcGaseousFluidPhysics {
    private static boolean canSpreadInto(BcFluidPhysicsHost host, ServerLevel level, BlockPos pos, BlockState state, Direction fromDir) {
       FluidState existing = state.getFluidState();
       if (!existing.isEmpty()) {
-         if (!existing.getType().isSame(host.self())) {
+         if (!buildcraft.lib.fluid.FluidCompat.same(existing.getType(), host.self())) {
             return false;
          }
 
@@ -226,7 +226,7 @@ final class BcGaseousFluidPhysics {
       }
 
       FluidState spread = host.getNewLiquid(level, pos, state);
-      return !spread.isEmpty() && existing.canBeReplacedWith(level, pos, spread.getType(), fromDir);
+      return !spread.isEmpty() && buildcraft.lib.fluid.FluidCompat.canBeReplacedWith(existing, level, pos, spread, fromDir);
    }
 
    private static boolean isRiseHole(
@@ -237,7 +237,7 @@ final class BcGaseousFluidPhysics {
       }
 
       FluidState aboveFluid = aboveState.getFluidState();
-      return aboveFluid.getType().isSame(host.self()) || gaseousCanHoldFluid(level, abovePos, aboveState, host.self());
+      return buildcraft.lib.fluid.FluidCompat.same(aboveFluid.getType(), host.self()) || gaseousCanHoldFluid(level, abovePos, aboveState, host.self());
    }
 
    private static boolean[] getOptimalFlowDirections(BcFluidPhysicsHost host, ServerLevel level, BlockPos pos, BlockState state) {
@@ -321,7 +321,7 @@ final class BcGaseousFluidPhysics {
 
    private static boolean isGaseousSource(BcFluidPhysicsHost host, BlockGetter level, BlockPos pos) {
       FluidState state = level.getFluidState(pos);
-      return state.getType().isSame(host.self()) && state.isSource();
+      return buildcraft.lib.fluid.FluidCompat.same(state.getType(), host.self()) && state.isSource();
    }
 
    private static int gaseousSourceNeighborCount(BcFluidPhysicsHost host, LevelReader level, BlockPos pos) {
@@ -344,7 +344,7 @@ final class BcGaseousFluidPhysics {
       if (!gaseousCanHoldAnyFluid(state)) {
          return false;
       } else {
-         return state.getBlock() instanceof LiquidBlockContainer container ? container.canPlaceLiquid(null, level, pos, state, fluid) : true;
+         return state.getBlock() instanceof LiquidBlockContainer container ? buildcraft.lib.fluid.FluidCompat.canPlaceLiquid(container, level, pos, state, fluid) : true;
       }
    }
 
@@ -357,6 +357,6 @@ final class BcGaseousFluidPhysics {
    }
 
    private static boolean hasSameGaseousBelow(FluidState fluidState, BlockGetter level, BlockPos pos) {
-      return fluidState.getType().isSame(level.getFluidState(pos.below()).getType());
+      return buildcraft.lib.fluid.FluidCompat.same(fluidState.getType(), level.getFluidState(pos.below()).getType());
    }
 }

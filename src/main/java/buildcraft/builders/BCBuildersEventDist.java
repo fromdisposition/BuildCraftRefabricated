@@ -40,19 +40,19 @@ public enum BCBuildersEventDist {
    private long serverTickCounter = 0L;
 
    // Returns the backing deque so the client-only renderer can prune dead weak refs in place; kept here so the render layer holds no server-side state.
-   public Deque<WeakReference<TileQuarry>> renderQuarries(Level level) {
+   public synchronized Deque<WeakReference<TileQuarry>> renderQuarries(Level level) {
       return this.allQuarries.get(level);
    }
 
-   public Deque<WeakReference<TileArchitectTable>> renderArchitectTables(Level level) {
+   public synchronized Deque<WeakReference<TileArchitectTable>> renderArchitectTables(Level level) {
       return this.allArchitectTables.get(level);
    }
 
-   public Deque<WeakReference<TileFiller>> renderFillers(Level level) {
+   public synchronized Deque<WeakReference<TileFiller>> renderFillers(Level level) {
       return this.allFillers.get(level);
    }
 
-   public Deque<WeakReference<TileBuilder>> renderBuilders(Level level) {
+   public synchronized Deque<WeakReference<TileBuilder>> renderBuilders(Level level) {
       return this.allBuilders.get(level);
    }
 

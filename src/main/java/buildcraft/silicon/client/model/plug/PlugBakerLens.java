@@ -13,8 +13,6 @@ import buildcraft.lib.misc.SpriteUtil;
 import buildcraft.silicon.client.model.key.KeyPlugLens;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import javax.annotation.Nullable;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
@@ -25,12 +23,6 @@ import org.joml.Vector3f;
 
 public enum PlugBakerLens implements IPluggableStaticBaker<KeyPlugLens> {
    INSTANCE;
-
-   private static final Map<KeyPlugLens, List<BakedQuad>> cached = new ConcurrentHashMap<>();
-
-   public static void onModelBake() {
-      cached.clear();
-   }
 
    private static MutableQuad makeFace(Direction face, float x0, float y0, float z0, float x1, float y1, float z1, float[] uvArr, TextureAtlasSprite sprite) {
       Vector3f center = new Vector3f((x0 + x1) / 2.0F, (y0 + y1) / 2.0F, (z0 + z1) / 2.0F);
@@ -209,7 +201,7 @@ public enum PlugBakerLens implements IPluggableStaticBaker<KeyPlugLens> {
          rawQuads.add(makeFace(Direction.EAST, bx0, by0, bz0, bx1, by1, bz1, new float[]{6.0F, 6.0F, 10.0F, 10.0F}, sprite));
          rawQuads.add(makeFace(Direction.WEST, bx0, by0, bz0, bx1, by1, bz1, new float[]{6.0F, 6.0F, 10.0F, 10.0F}, sprite));
          if (colour != null) {
-            int argb = colour.getTextureDiffuseColor();
+            int argb = buildcraft.lib.misc.ColourUtil.getTextureDiffuseColor(colour);
             int r = argb >> 16 & 0xFF;
             int g = argb >> 8 & 0xFF;
             int b = argb & 0xFF;
@@ -240,28 +232,26 @@ public enum PlugBakerLens implements IPluggableStaticBaker<KeyPlugLens> {
 
    @Override
    public List<BakedQuad> bake(KeyPlugLens key) {
-      return cached.computeIfAbsent(key, k -> {
-         List<MutableQuad> rawQuads = new ArrayList<>();
-         String layerName = key.layer != null ? key.layer.toString().toLowerCase() : "";
-         List<BakedQuad> baked = new ArrayList<>();
-         if (layerName.contains("cutout")) {
-            bakeCutoutQuads(rawQuads, key.isFilter);
+      List<MutableQuad> rawQuads = new ArrayList<>();
+      String layerName = key.layer != null ? key.layer.toString().toLowerCase() : "";
+      List<BakedQuad> baked = new ArrayList<>();
+      if (layerName.contains("cutout")) {
+         bakeCutoutQuads(rawQuads, key.isFilter);
 
-            for (MutableQuad q : rawQuads) {
-               q.rotate(Direction.WEST, key.side, 0.5F, 0.5F, 0.5F);
-               q.multShade();
-               baked.add(q.toBakedBlock());
-            }
-         } else if (layerName.contains("translucent")) {
-            bakeTranslucentQuads(rawQuads, key.colour, key.isFilter);
-
-            for (MutableQuad q : rawQuads) {
-               q.rotate(Direction.WEST, key.side, 0.5F, 0.5F, 0.5F);
-               baked.add(q.toBakedTranslucent());
-            }
+         for (MutableQuad q : rawQuads) {
+            q.rotate(Direction.WEST, key.side, 0.5F, 0.5F, 0.5F);
+            q.multShade();
+            baked.add(q.toBakedBlock());
          }
+      } else if (layerName.contains("translucent")) {
+         bakeTranslucentQuads(rawQuads, key.colour, key.isFilter);
 
-         return baked;
-      });
+         for (MutableQuad q : rawQuads) {
+            q.rotate(Direction.WEST, key.side, 0.5F, 0.5F, 0.5F);
+            baked.add(q.toBakedTranslucent());
+         }
+      }
+
+      return baked;
    }
 }

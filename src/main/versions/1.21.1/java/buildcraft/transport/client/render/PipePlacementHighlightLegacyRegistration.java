@@ -16,7 +16,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * No {@code extractBlockOutline} or {@code rendering.v1.world} events here; hooks the classic Fabric
- * {@link WorldRenderEvents#BLOCK_OUTLINE} instead, loaded only via reflection from {@link buildcraft.transport.platform.BCTransportFabricClient}.
+ * {@link WorldRenderEvents#BLOCK_OUTLINE} instead, registered from {@link buildcraft.transport.platform.BCTransportFabricClient}.
  */
 public final class PipePlacementHighlightLegacyRegistration {
    private PipePlacementHighlightLegacyRegistration() {

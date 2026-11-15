@@ -6,7 +6,7 @@
 
 package buildcraft.lib.client.guide.entry;
 
-import buildcraft.api.registry.IScriptableRegistry;
+import buildcraft.lib.misc.OptionallyDisabled;
 import buildcraft.lib.client.guide.GuiGuide;
 import buildcraft.lib.client.guide.parts.GuidePart;
 import buildcraft.lib.gui.ISimpleDrawable;
@@ -19,7 +19,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.profiling.ProfilerFiller;
 
 public abstract class PageValueType<T> {
-   public abstract IScriptableRegistry.OptionallyDisabled<PageEntry<T>> deserialize(Identifier var1, JsonObject var2, JsonDeserializationContext var3);
+   public abstract OptionallyDisabled<PageEntry<T>> deserialize(Identifier var1, JsonObject var2, JsonDeserializationContext var3);
 
    public abstract Class<T> getEntryClass();
 
@@ -40,8 +40,8 @@ public abstract class PageValueType<T> {
 
    public abstract void iterateAllDefault(IEntryLinkConsumer var1, ProfilerFiller var2);
 
-   public IScriptableRegistry.OptionallyDisabled<Object> createLink(String to, ProfilerFiller prof) {
-      return new IScriptableRegistry.OptionallyDisabled<>(this.getClass().getSimpleName() + " doesn't support links");
+   public OptionallyDisabled<Object> createLink(String to, ProfilerFiller prof) {
+      return new OptionallyDisabled<>(this.getClass().getSimpleName() + " doesn't support links");
    }
 
    @Nullable

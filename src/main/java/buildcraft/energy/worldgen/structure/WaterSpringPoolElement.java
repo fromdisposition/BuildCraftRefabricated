@@ -23,6 +23,9 @@ import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
 import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElementType;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
+//? if >= 26.4 {
+/*import net.minecraft.world.level.levelgen.structure.templatesystem.CornerConstraint;
+*///?}
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
@@ -30,24 +33,41 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 /** Places a bedrock water spring NBT template and fills the BC water column above it. */
 public final class WaterSpringPoolElement extends SinglePoolElement {
    public static final MapCodec<WaterSpringPoolElement> CODEC = RecordCodecBuilder.mapCodec(
+      //? if >= 26.4 {
+      /*instance -> instance.group(templateCodec(), processorsCodec(), projectionCodec(), overrideLiquidSettingsCodec(), cornerConstraintCodec())
+         .apply(instance, WaterSpringPoolElement::new)
+      *///?} else {
       instance -> instance.group(templateCodec(), processorsCodec(), projectionCodec(), overrideLiquidSettingsCodec())
          .apply(instance, WaterSpringPoolElement::new)
+      //?}
    );
 
    private WaterSpringPoolElement(
       Either<Identifier, StructureTemplate> template,
       Holder<StructureProcessorList> processors,
       StructureTemplatePool.Projection projection,
+      //? if >= 26.4 {
+      /*Optional<LiquidSettings> overrideLiquidSettings,
+      Optional<CornerConstraint> cornerConstraint
+   ) {
+      super(template, processors, projection, overrideLiquidSettings, cornerConstraint);
+   }
+      *///?} else {
       Optional<LiquidSettings> overrideLiquidSettings
    ) {
       super(template, processors, projection, overrideLiquidSettings);
    }
+   //?}
 
    public static Function<StructureTemplatePool.Projection, WaterSpringPoolElement> of(
       String location,
       Holder<StructureProcessorList> processors
    ) {
-      return projection -> new WaterSpringPoolElement(Either.left(Identifier.parse(location)), processors, projection, Optional.empty());
+      return projection -> new WaterSpringPoolElement(Either.left(Identifier.parse(location)), processors, projection, Optional.empty()
+         //? if >= 26.4 {
+         /*, Optional.empty()
+         *///?}
+      );
    }
 
    @Override

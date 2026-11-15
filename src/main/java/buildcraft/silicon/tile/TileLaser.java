@@ -31,21 +31,15 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import buildcraft.lib.nbt.BcValueIn;
 import buildcraft.lib.nbt.BcValueOut;
-//? if >= 1.21.10 {
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
-//?}
+import buildcraft.lib.tile.BcBaseBlockEntity;
 import net.minecraft.world.phys.Vec3;
 
-public class TileLaser extends BlockEntity implements ILocalBlockUpdateSubscriber, IDebuggable, IAdvDebugTarget {
+public class TileLaser extends BcBaseBlockEntity implements ILocalBlockUpdateSubscriber, IDebuggable, IAdvDebugTarget {
    private static final int TARGETING_RANGE = 6;
    private final SafeTimeTracker clientLaserMoveInterval = new SafeTimeTracker(5L, 10L);
    private final SafeTimeTracker serverTargetMoveInterval = new SafeTimeTracker(10L, 20L);
@@ -56,6 +50,7 @@ public class TileLaser extends BlockEntity implements ILocalBlockUpdateSubscribe
    private boolean worldHasUpdated = true;
    private final AverageLong avgPower = new AverageLong(100);
    private long averageClient;
+   private long lastStoredPower;
    private boolean writingSyncTag;
    private final MjBattery battery;
    private final MjBatteryReceiver mjReceiver;
@@ -219,33 +214,14 @@ public class TileLaser extends BlockEntity implements ILocalBlockUpdateSubscribe
       if (!Objects.equals(previousTargetPos, this.targetPos) || this.averageClient / MjAPI.MJ != previousAverageClient / MjAPI.MJ) {
          this.setChanged();
          MessageUtil.sendUpdateToTrackingPlayers(this);
+      } else if (this.battery.getStored() != this.lastStoredPower) {
+         this.setChanged();
       }
-   }
 
-   //? if >= 1.21.10 {
-   @Override
-   protected void saveAdditional(ValueOutput output) {
-      super.saveAdditional(output);
-      this.writeData(new BcValueOut(output));
+      this.lastStoredPower = this.battery.getStored();
    }
 
    @Override
-   public void loadAdditional(ValueInput input) {
-      super.loadAdditional(input);
-      buildcraft.lib.tile.BcBlockEntity.guardTileRead(this, () -> this.readData(new BcValueIn(input)));
-   }
-   //?} else {
-   /*protected void saveAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-      super.saveAdditional(tag, registries);
-      this.writeData(new BcValueOut(tag, registries));
-   }
-
-   protected void loadAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-      super.loadAdditional(tag, registries);
-      buildcraft.lib.tile.BcBlockEntity.guardTileRead(this, () -> this.readData(new BcValueIn(tag, registries)));
-   }
-   *///?}
-
    protected void writeData(BcValueOut output) {
       output.store("battery", CompoundTag.CODEC, this.battery.serializeNBT());
       if (this.laserPos != null) {
@@ -271,6 +247,7 @@ public class TileLaser extends BlockEntity implements ILocalBlockUpdateSubscribe
       }
    }
 
+   @Override
    protected void readData(BcValueIn input) {
       input.read("battery", CompoundTag.CODEC).ifPresent(batteryTag -> this.battery.deserializeNBT(batteryTag));
       if (input.getBooleanOr("has_target", false)) {
@@ -300,11 +277,6 @@ public class TileLaser extends BlockEntity implements ILocalBlockUpdateSubscribe
       } finally {
          this.writingSyncTag = false;
       }
-   }
-
-   @Override
-   public Packet<ClientGamePacketListener> getUpdatePacket() {
-      return ClientboundBlockEntityDataPacket.create(this);
    }
 
    public void onLoad() {

@@ -200,7 +200,7 @@ public class MutableVertex {
    }
 
    private static int normalAsByte(float norm, int offset) {
-      int as = (byte)(Mth.clamp(norm, -1.0F, 1.0F) * 127.0F);
+      int as = (byte)(Math.clamp(norm, -1.0F, 1.0F) * 127.0F);
       return (as & 0xFF) << offset;
    }
 

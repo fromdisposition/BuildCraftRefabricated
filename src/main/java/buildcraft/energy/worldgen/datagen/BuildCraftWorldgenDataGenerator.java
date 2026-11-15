@@ -25,6 +25,9 @@ public final class BuildCraftWorldgenDataGenerator implements DataGeneratorEntry
       pack.addProvider(buildcraft.datagen.BCTagDefProviders.Blocks::new);
       pack.addProvider(buildcraft.datagen.BCTagDefProviders.Items::new);
       pack.addProvider(buildcraft.datagen.BCTagDefProviders.Fluids::new);
+      //? if >= 26.4 {
+      /*pack.addProvider(buildcraft.datagen.BCBlockSoundSetProvider::new);
+      *///?}
    }
 
    @Override

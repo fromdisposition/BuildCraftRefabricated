@@ -26,7 +26,7 @@ public final class FluidHolders {
    }
 
    public static boolean isEmptyFluid(Holder<Fluid> holder) {
-      return holder.value().isSame(Fluids.EMPTY);
+      return buildcraft.lib.fluid.FluidCompat.same(holder.value(), Fluids.EMPTY);
    }
 
    public static Optional<Identifier> registryId(Holder<?> holder) {

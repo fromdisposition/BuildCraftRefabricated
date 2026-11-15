@@ -79,7 +79,7 @@ public class HeatExchangerTransferHandler implements IRecipeTransferHandler<Cont
    }
 
    private static Item bucketOf(FluidStack fluid) {
-      return fluid != null && !fluid.isEmpty() ? fluid.getFluid().getBucket() : Items.AIR;
+      return fluid != null && !fluid.isEmpty() ? buildcraft.lib.fluid.FluidCompat.bucket(fluid.getFluid()) : Items.AIR;
    }
 
    private IRecipeTransferError missing() {

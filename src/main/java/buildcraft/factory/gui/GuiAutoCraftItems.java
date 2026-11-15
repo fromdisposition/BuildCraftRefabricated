@@ -74,16 +74,52 @@ public class GuiAutoCraftItems extends BcScreen<ContainerAutoCraftItems> {
       this.recipeBookComponent.init(this.width, this.height, this.minecraft, this.widthTooNarrow, this.menu);
       *///?}
       this.leftPos = this.recipeBookComponent.updateScreenPosition(this.width, this.imageWidth);
+      //? if >= 26.4 {
+      /*// Slots are widgets on 26.4, laid out by super.init() before the book moved the container.
+      this.updateSlotWidgets();
+      *///?}
       ScreenPosition buttonPos = this.getRecipeBookButtonPosition();
       this.recipeBookButton = new ImageButton(buttonPos.x(), buttonPos.y(), 20, 18, RecipeBookComponent.RECIPE_BUTTON_SPRITES, p -> {
          this.recipeBookComponent.toggleVisibility();
          this.leftPos = this.recipeBookComponent.updateScreenPosition(this.width, this.imageWidth);
+         //? if >= 26.4 {
+         /*this.updateScreenPositions();
+         *///?}
          ScreenPosition newPos = this.getRecipeBookButtonPosition();
          this.recipeBookButton.setPosition(newPos.x(), newPos.y());
       });
       this.addRenderableWidget(this.recipeBookButton);
       this.addRenderableWidget(this.recipeBookComponent);
    }
+
+   //? if >= 26.4 {
+   /*/^* Mirrors AbstractRecipeBookScreen: ghost-recipe slots show the recipe book's ingredient tooltip. ^/
+   @Override
+   protected void updateSlotWidgets() {
+      if (this.recipeBookComponent == null) {
+         super.updateSlotWidgets();
+         return;
+      }
+
+      java.util.List<net.minecraft.client.gui.components.inventory.SlotWidget> widgets = new java.util.ArrayList<>();
+      for (net.minecraft.world.inventory.Slot slot : this.menu.slots) {
+         widgets.add(
+            new net.minecraft.client.gui.components.inventory.SlotWidget(
+               slot,
+               this.minecraft,
+               this.imageWidth,
+               this.leftPos,
+               this.topPos,
+               net.minecraft.client.gui.components.inventory.SlotWidget.defaultTooltipWithCustomEmpty(
+                  this.minecraft, this.recipeBookComponent::getGhostSlotTooltip
+               )
+            )
+         );
+      }
+
+      this.setSlotWidgets(widgets);
+   }
+   *///?}
 
    private ScreenPosition getRecipeBookButtonPosition() {
       return new ScreenPosition(this.leftPos + 5, this.topPos + 34);
@@ -176,7 +212,8 @@ public class GuiAutoCraftItems extends BcScreen<ContainerAutoCraftItems> {
       if (this.recipeBookComponent != null && this.recipeBookComponent.isVisible()) {
          BCGraphics graphics = GuiIcon.getGuiGraphics();
          //? if >= 1.21.10 {
-         //? if >= 26.1 {
+         //? if >= 26.4 {
+         //?} else if >= 26.1 {
          this.recipeBookComponent.extractTooltip(graphics.raw, mouseX, mouseY, this.hoveredSlot);
          //?} else {
          /*this.recipeBookComponent.renderTooltip(graphics.raw, mouseX, mouseY, this.hoveredSlot);

@@ -11,7 +11,17 @@ import buildcraft.robotics.zone.ZonePlannerMapColours;
 import com.mojang.blaze3d.platform.NativeImage;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
+//? if >= 26.4 {
+/*import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.device.GpuDevice;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
+*///?} else {
 import net.minecraft.client.renderer.texture.DynamicTexture;
+//?}
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
@@ -44,7 +54,7 @@ final class ZoneMapTextures implements AutoCloseable {
             int rx = ChunkPos.getX(entry.getLongKey());
             int rz = ChunkPos.getZ(entry.getLongKey());
             if (rx < rx0 || rx > rx1 || rz < rz0 || rz > rz1) {
-               Minecraft.getInstance().getTextureManager().release(entry.getValue().id);
+               entry.getValue().release();
                return true;
             }
 
@@ -76,7 +86,7 @@ final class ZoneMapTextures implements AutoCloseable {
       for (Region region : this.regions.values()) {
          if (region.dirty) {
             region.dirty = false;
-            region.texture.upload();
+            region.upload();
          }
       }
    }
@@ -95,7 +105,7 @@ final class ZoneMapTextures implements AutoCloseable {
    @Override
    public void close() {
       for (Region region : this.regions.values()) {
-         Minecraft.getInstance().getTextureManager().release(region.id);
+         region.release();
       }
 
       this.regions.clear();
@@ -104,7 +114,12 @@ final class ZoneMapTextures implements AutoCloseable {
    private static final class Region {
       final Identifier id;
       final NativeImage image;
+      //? if >= 26.4 {
+      /*final GpuTexture texture;
+      final TextureResources resources;
+      *///?} else {
       final DynamicTexture texture;
+      //?}
       final int[] versions = new int[REGION_CHUNKS * REGION_CHUNKS];
       final int[] northVersions = new int[REGION_CHUNKS * REGION_CHUNKS];
       final int[] westVersions = new int[REGION_CHUNKS * REGION_CHUNKS];
@@ -113,12 +128,35 @@ final class ZoneMapTextures implements AutoCloseable {
       Region(Identifier id) {
          this.id = id;
          this.image = new NativeImage(REGION_BLOCKS, REGION_BLOCKS, true);
-         //? if >= 1.21.10 {
+         //? if >= 26.4 {
+         /*GpuDevice device = RenderSystem.getDevice();
+         this.texture = device.createTexture(id::toString, 5, GpuFormat.RGBA8_UNORM, REGION_BLOCKS, REGION_BLOCKS, 1, 1);
+         this.resources = new TextureResources(this.texture, device.createTextureView(this.texture), RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST));
+         Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(this.resources));
+         *///?} else if >= 1.21.10 {
          this.texture = new DynamicTexture(id::toString, this.image);
+         Minecraft.getInstance().getTextureManager().register(id, this.texture);
          //?} else {
          /*this.texture = new DynamicTexture(this.image);
-         *///?}
          Minecraft.getInstance().getTextureManager().register(id, this.texture);
+         *///?}
+      }
+
+      void upload() {
+         //? if >= 26.4 {
+         /*this.image.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), this.texture);
+         *///?} else {
+         this.texture.upload();
+         //?}
+      }
+
+      void release() {
+         Minecraft.getInstance().getTextureManager().release(this.id);
+         //? if >= 26.4 {
+         /*// ExternalTextureProvider never frees what it wraps; the old DynamicTexture closed its image on release.
+         this.resources.close();
+         this.image.close();
+         *///?}
       }
 
       void paint(ZonePlannerMapColours cache, int cx, int cz) {
@@ -168,7 +206,7 @@ final class ZoneMapTextures implements AutoCloseable {
             slope += h - hW;
          }
 
-         float f = 0.86F + 0.025F * Mth.clamp(slope, -6, 6);
+         float f = 0.86F + 0.025F * Math.clamp(slope, -6, 6);
          if (hN != ZonePlannerMapColours.NO_HEIGHT && h >> 4 != hN >> 4 || hW != ZonePlannerMapColours.NO_HEIGHT && h >> 4 != hW >> 4) {
             f *= 0.78F;
          }

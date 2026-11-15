@@ -20,8 +20,12 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
+//? if >= 1.21.10 {
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+//?} else {
+/*import net.minecraft.client.resources.model.BakedModel;
+*///?}
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.Direction;
@@ -42,11 +46,11 @@ public enum PlugBakerFacade implements IPluggableStaticBaker<KeyPlugFacade> {
    public static final int FACADE_TINT_MAX_DATA = 4;
    public static final int FACADE_TINT_LIST_SIZE = 2 + 4 * Direction.values().length;
    private static final int[] ROTATIONS = new int[]{0, 1, 2, 3};
-   private static final RandomSource RANDOM = RandomSource.create();
 
-   private static List<BakedQuad> getQuadsFromModel(BlockStateModel model, Direction side) {
+   //? if >= 1.21.10 {
+   public static List<BakedQuad> getQuadsFromModel(BlockStateModel model, BlockState state, Direction side, RandomSource random) {
       List<BlockStateModelPart> parts = new ArrayList<>();
-      model.collectParts(RANDOM, parts);
+      model.collectParts(random, parts);
       List<BakedQuad> result = new ArrayList<>();
 
       for (BlockStateModelPart part : parts) {
@@ -55,6 +59,11 @@ public enum PlugBakerFacade implements IPluggableStaticBaker<KeyPlugFacade> {
 
       return result;
    }
+   //?} else {
+   /*public static List<BakedQuad> getQuadsFromModel(BakedModel model, BlockState state, Direction side, RandomSource random) {
+      return model.getQuads(state, side, random);
+   }
+   *///?}
 
    /**
     * Each source quad must land in exactly one chunk pass (cutout or translucent); duplicating into both made cutout
@@ -73,11 +82,13 @@ public enum PlugBakerFacade implements IPluggableStaticBaker<KeyPlugFacade> {
       //? if >= 26.1 {
       // Quads carry their own chunk layer, so mixed-layer source models split correctly per quad between passes.
       return (quad.materialInfo().layer() == net.minecraft.client.renderer.chunk.ChunkSectionLayer.TRANSLUCENT) == wantTranslucent;
-      //?} else {
-      /*// 1.21.10/1.21.11: one chunk render type per state. (1.21.1 never compiles this file -- it has its own
-      // override with a state-level keepQuadsForLayer.)
+      //?} else if >= 1.21.10 {
+      /*// 1.21.x: one chunk render type per state, so the filter keeps or drops the whole facade.
       return (net.minecraft.client.renderer.ItemBlockRenderTypes.getChunkRenderType(state)
          == net.minecraft.client.renderer.chunk.ChunkSectionLayer.TRANSLUCENT) == wantTranslucent;
+      *///?} else {
+      /*return (net.minecraft.client.renderer.ItemBlockRenderTypes.getChunkRenderType(state)
+         == net.minecraft.client.renderer.RenderType.translucent()) == wantTranslucent;
       *///?}
    }
 
@@ -119,9 +130,13 @@ public enum PlugBakerFacade implements IPluggableStaticBaker<KeyPlugFacade> {
    }
 
    private List<MutableQuad> getTransformedQuads(
+      //? if >= 1.21.10 {
       Object layer, BlockState state, BlockStateModel model, Direction side, Vec3 pos0, Vec3 pos1, Vec3 pos2, Vec3 pos3
+      //?} else {
+      /*Object layer, BlockState state, BakedModel model, Direction side, Vec3 pos0, Vec3 pos1, Vec3 pos2, Vec3 pos3
+      *///?}
    ) {
-      return getQuadsFromModel(model, side)
+      return getQuadsFromModel(model, state, side, RandomSource.create())
          .stream()
          .filter(quad -> keepQuadForLayer(layer, state, quad))
          .map(
@@ -197,7 +212,11 @@ public enum PlugBakerFacade implements IPluggableStaticBaker<KeyPlugFacade> {
    }
 
    private void addRotatedQuads(
+      //? if >= 1.21.10 {
       List<MutableQuad> quads, Object layer, BlockState state, BlockStateModel model, Direction side, int rotation, Vec3 pos0, Vec3 pos1, Vec3 pos2, Vec3 pos3
+      //?} else {
+      /*List<MutableQuad> quads, Object layer, BlockState state, BakedModel model, Direction side, int rotation, Vec3 pos0, Vec3 pos1, Vec3 pos2, Vec3 pos3
+      *///?}
    ) {
       quads.addAll(
          this.getTransformedQuads(
@@ -209,8 +228,10 @@ public enum PlugBakerFacade implements IPluggableStaticBaker<KeyPlugFacade> {
    public List<MutableQuad> bakeForKey(KeyPlugFacade key) {
       //? if >= 26.1 {
       BlockStateModel model = Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(key.state);
-      //?} else {
+      //?} else if >= 1.21.10 {
       /*BlockStateModel model = Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getBlockModel(key.state);
+      *///?} else {
+      /*BakedModel model = Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getBlockModel(key.state);
       *///?}
       List<MutableQuad> quads = new ArrayList<>();
       int pS = 2;

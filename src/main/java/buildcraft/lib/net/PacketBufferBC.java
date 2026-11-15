@@ -8,7 +8,6 @@ package buildcraft.lib.net;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
-import java.nio.charset.StandardCharsets;
 import net.minecraft.network.FriendlyByteBuf;
 
 public class PacketBufferBC extends FriendlyByteBuf {
@@ -20,12 +19,6 @@ public class PacketBufferBC extends FriendlyByteBuf {
 
    public PacketBufferBC(ByteBuf wrapped) {
       super(wrapped);
-   }
-
-   public static PacketBufferBC write(IPayloadWriter writer) {
-      PacketBufferBC buffer = BcPayloadBuffers.create();
-      writer.write(buffer);
-      return buffer;
    }
 
    @Override
@@ -217,22 +210,5 @@ public class PacketBufferBC extends FriendlyByteBuf {
       }
 
       return enums[index];
-   }
-
-   public String readString() {
-      int length = this.readVarInt();
-      // The length is network-controlled: bound it before allocating (a string can never legitimately
-      // exceed one payload).
-      if (length < 0 || length > BCPacketLimits.MAX_PAYLOAD_BYTES) {
-         throw new DecoderException("String length " + length + " out of bounds");
-      }
-
-      byte[] array = new byte[length];
-
-      for (int i = 0; i < length; i++) {
-         array[i] = this.readByte();
-      }
-
-      return new String(array, StandardCharsets.UTF_8);
    }
 }

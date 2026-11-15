@@ -15,9 +15,7 @@ import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Direction.Axis;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
 
 public class PositionUtil {
@@ -153,26 +151,6 @@ public class PositionUtil {
       return y && z ? false : x != z;
    }
 
-   public static Direction rotateFacing(Direction from, Axis axis, Rotation rotation) {
-      if (rotation != Rotation.NONE && rotation != null) {
-         if (from.getAxis() == axis) {
-            return from;
-         }
-
-         if (rotation == Rotation.CLOCKWISE_180) {
-            return from.getOpposite();
-         }
-
-         if (rotation == Rotation.COUNTERCLOCKWISE_90) {
-            from = from.getOpposite();
-         }
-
-         return from.getClockWise(axis);
-      } else {
-         return from;
-      }
-   }
-
    public static PositionUtil.LineSkewResult findLineSkewPoint(PositionUtil.Line line, Vec3 start, Vec3 direction) {
       double ia = 0.0;
       double ib = 1.0;
@@ -210,91 +188,6 @@ public class PositionUtil {
       double _dot_v = VecUtil.dot(p2_minus_p1, v);
       Vec3 _scale_v = VecUtil.scale(v, _dot_v);
       return p1.add(_scale_v);
-   }
-
-   public static ImmutableList<BlockPos> getAllOnEdge(BlockPos min, BlockPos max) {
-      com.google.common.collect.ImmutableList.Builder<BlockPos> list = ImmutableList.builder();
-      boolean addX = max.getX() != min.getX();
-      boolean addY = max.getY() != min.getY();
-      boolean addZ = max.getZ() != min.getZ();
-      if (addX & addY & addZ) {
-         return getAllOnEdgeFull(min, max);
-      }
-
-      for (int x = min.getX(); x <= max.getX(); x++) {
-         list.add(new BlockPos(x, min.getY(), min.getZ()));
-         if (addY) {
-            list.add(new BlockPos(x, max.getY(), min.getZ()));
-            if (addZ) {
-               list.add(new BlockPos(x, max.getY(), max.getZ()));
-            }
-         }
-
-         if (addZ) {
-            list.add(new BlockPos(x, min.getY(), max.getZ()));
-         }
-      }
-
-      if (addY) {
-         for (int y = min.getY() + 1; y < max.getY(); y++) {
-            list.add(new BlockPos(min.getX(), y, min.getZ()));
-            if (addX) {
-               list.add(new BlockPos(max.getX(), y, min.getZ()));
-               if (addZ) {
-                  list.add(new BlockPos(max.getX(), y, max.getZ()));
-               }
-            }
-
-            if (addZ) {
-               list.add(new BlockPos(min.getX(), y, max.getZ()));
-            }
-         }
-      }
-
-      if (addZ) {
-         for (int z = min.getZ() + 1; z < max.getZ(); z++) {
-            list.add(new BlockPos(min.getX(), min.getY(), z));
-            if (addX) {
-               list.add(new BlockPos(max.getX(), min.getY(), z));
-               if (addY) {
-                  list.add(new BlockPos(max.getX(), max.getY(), z));
-               }
-            }
-
-            if (addY) {
-               list.add(new BlockPos(min.getX(), max.getY(), z));
-            }
-         }
-      }
-
-      return list.build();
-   }
-
-   private static ImmutableList<BlockPos> getAllOnEdgeFull(BlockPos min, BlockPos max) {
-      com.google.common.collect.ImmutableList.Builder<BlockPos> list = ImmutableList.builder();
-
-      for (int x = min.getX(); x <= max.getX(); x++) {
-         list.add(new BlockPos(x, min.getY(), min.getZ()));
-         list.add(new BlockPos(x, max.getY(), min.getZ()));
-         list.add(new BlockPos(x, max.getY(), max.getZ()));
-         list.add(new BlockPos(x, min.getY(), max.getZ()));
-      }
-
-      for (int y = min.getY() + 1; y < max.getY(); y++) {
-         list.add(new BlockPos(min.getX(), y, min.getZ()));
-         list.add(new BlockPos(max.getX(), y, min.getZ()));
-         list.add(new BlockPos(max.getX(), y, max.getZ()));
-         list.add(new BlockPos(min.getX(), y, max.getZ()));
-      }
-
-      for (int z = min.getZ() + 1; z < max.getZ(); z++) {
-         list.add(new BlockPos(min.getX(), min.getY(), z));
-         list.add(new BlockPos(max.getX(), min.getY(), z));
-         list.add(new BlockPos(max.getX(), max.getY(), z));
-         list.add(new BlockPos(min.getX(), max.getY(), z));
-      }
-
-      return list.build();
    }
 
    public static int getCountOnEdge(BlockPos min, BlockPos max) {

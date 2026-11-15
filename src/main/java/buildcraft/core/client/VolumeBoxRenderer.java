@@ -30,6 +30,11 @@ public class VolumeBoxRenderer {
    private static final Map<UUID, LaserData_BC8.LaserType> LASER_TYPE_CACHE = new HashMap<>();
    private static final Map<UUID, Integer> LASER_TYPE_CACHE_KEY = new HashMap<>();
 
+   public static void clearCaches() {
+      LASER_TYPE_CACHE.clear();
+      LASER_TYPE_CACHE_KEY.clear();
+   }
+
    public static void renderAll() {
       Player player = Minecraft.getInstance().player;
       PoseStack poseStack = MarkerRenderer.getPoseStack();

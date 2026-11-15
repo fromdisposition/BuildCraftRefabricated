@@ -7,7 +7,6 @@
 package buildcraft.lib.client.guide;
 
 import buildcraft.api.core.BCLog;
-import buildcraft.lib.client.guide.font.FontManager;
 import buildcraft.lib.client.guide.font.IFontRenderer;
 import buildcraft.lib.client.guide.font.MinecraftFont;
 import buildcraft.lib.client.guide.parts.GuideChapter;
@@ -16,9 +15,7 @@ import buildcraft.lib.client.guide.parts.contents.GuidePageContents;
 import buildcraft.lib.client.sprite.SpriteNineSliced;
 import buildcraft.lib.client.sprite.SpriteRaw;
 import buildcraft.lib.gui.BCGraphics;
-import buildcraft.lib.gui.GuiFluid;
 import buildcraft.lib.gui.GuiIcon;
-import buildcraft.lib.gui.GuiStack;
 import buildcraft.lib.gui.pos.GuiRectangle;
 import buildcraft.lib.gui.pos.IGuiArea;
 import buildcraft.lib.gui.pos.MousePosition;
@@ -145,7 +142,7 @@ public class GuiGuide extends Screen {
    private final Deque<GuidePageBase> pages = Queues.newArrayDeque();
    private final List<GuideChapter> chapters = new ArrayList<>();
    private GuidePageBase currentPage;
-   private IFontRenderer currentFont = FontManager.INSTANCE.getOrLoadFont("SansSerif", 9);
+   private IFontRenderer currentFont = MinecraftFont.INSTANCE;
    private float lastPartialTicks;
    private int seenReloadGeneration = GuideManager.INSTANCE.getReloadGeneration();
 
@@ -304,7 +301,13 @@ public class GuiGuide extends Screen {
       return this.width < 590;
    }
 
-   //? if >= 26.1 {
+   //? if >= 26.4 {
+   /*@Override
+   public void extractRenderState(GuiGraphicsExtractor graphics) {
+      int mouseX = graphics.mouseX();
+      int mouseY = graphics.mouseY();
+      float partialTicks;
+   *///?} else if >= 26.1 {
    @Override
    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
    //?} else {
@@ -313,10 +316,7 @@ public class GuiGuide extends Screen {
       super.render(graphics, mouseX, mouseY, partialTicks);
    *///?}
       BCGraphics bcg = new BCGraphics(graphics);
-      MinecraftFont.setGuiGraphics(bcg);
       GuiIcon.setGuiGraphics(bcg);
-      GuiStack.setGuiGraphics(bcg);
-      GuiFluid.setGuiGraphics(bcg);
       partialTicks = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
       this.lastPartialTicks = partialTicks;
       this.minX = (this.width - PAGE_LEFT.width * 2) / 2;
@@ -336,10 +336,7 @@ public class GuiGuide extends Screen {
          throw new RuntimeException(t);
       }
 
-      MinecraftFont.setGuiGraphics(null);
       GuiIcon.setGuiGraphics(null);
-      GuiStack.setGuiGraphics(null);
-      GuiFluid.setGuiGraphics(null);
    }
 
    public float getLastPartialTicks() {

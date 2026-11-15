@@ -10,6 +10,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.PoseStack.Pose;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.function.BiConsumer;
+//? if >= 1.21.10 {
+import net.minecraft.client.renderer.SubmitNodeCollector;
+//?}
 //? if >= 26.2 {
 import net.minecraft.client.renderer.SubmitNodeStorage;
 //?} else {
@@ -20,6 +23,12 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 @FunctionalInterface
 public interface GeometrySink {
    void submit(PoseStack poseStack, RenderType renderType, BiConsumer<Pose, VertexConsumer> geometry);
+
+   //? if >= 1.21.10 {
+   static GeometrySink collector(SubmitNodeCollector collector) {
+      return (poseStack, renderType, geometry) -> collector.submitCustomGeometry(poseStack, renderType, geometry::accept);
+   }
+   //?}
 
    //? if >= 26.2 {
    static GeometrySink of(SubmitNodeStorage storage) {

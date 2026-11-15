@@ -12,7 +12,6 @@ import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.Level;
 
 public class PathSavedData extends MarkerSavedDataBase<PathConnection> {
-   public static final String ID = "buildcraft_marker_path";
    private static final Codec<PathSavedData> CODEC = MarkerSavedDataBase.codec(PathSavedData::new);
    public static final BcSavedDataType<PathSavedData> TYPE = new BcSavedDataType<>(
       "buildcraftcore", "marker_path", PathSavedData::new, CODEC, DataFixTypes.LEVEL

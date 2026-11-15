@@ -32,6 +32,28 @@ public final class AdvDebuggerLaser {
    }
 
    //? if >= 26.2 {
+   public static void render(TileLaser tile, PoseStack poseStack, Vec3 cameraPos) {
+      Level level = tile.getLevel();
+      if (level != null) {
+         BlockState state = level.getBlockState(tile.getBlockPos());
+         if (state.getBlock() == BCSiliconBlocks.LASER) {
+            Direction face = state.getValue(BlockLaser.FACING);
+            VolumeUtil.iterateCone(
+               level,
+               tile.getBlockPos(),
+               face,
+               DISTANCE,
+               true,
+               (w, start, p, visible) -> {
+                  AABB box = new AABB(
+                     p.getX() + 0.5 - CUBE_RADIUS, p.getY() + 0.5 - CUBE_RADIUS, p.getZ() + 0.5 - CUBE_RADIUS, p.getX() + 0.5 + CUBE_RADIUS, p.getY() + 0.5 + CUBE_RADIUS, p.getZ() + 0.5 + CUBE_RADIUS
+                  );
+                  DebugRenderHelper.renderSolidBox(poseStack, box, cameraPos, visible ? COLOUR_VISIBLE : COLOUR_BLOCKED);
+               }
+            );
+         }
+      }
+   }
    //?} else {
    /*public static void render(TileLaser tile, PoseStack poseStack, MultiBufferSource bufferSource, Vec3 cameraPos) {
       Level level = tile.getLevel();

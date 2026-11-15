@@ -21,22 +21,16 @@ import buildcraft.lib.fabric.transfer.fluid.SingleFluidTank;
 import buildcraft.lib.fabric.transfer.fluid.TankColumnFluidStorage;
 import buildcraft.lib.fluid.registry.FluidSmoother;
 import buildcraft.lib.fluid.stack.FluidStack;
-import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.jspecify.annotations.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup.Provider;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import buildcraft.lib.nbt.BcProfiler;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.MenuProvider;
@@ -47,18 +41,20 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import buildcraft.lib.nbt.BcValueIn;
 import buildcraft.lib.nbt.BcValueOut;
-//? if >= 1.21.10 {
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
-//?}
+import buildcraft.lib.misc.MessageUtil;
+import buildcraft.lib.tile.BcBaseBlockEntity;
 
-public class TileTank extends BlockEntity implements MenuProvider, BlockEntityExtendedMenu, IDebuggable {
+public class TileTank extends BcBaseBlockEntity implements MenuProvider, BlockEntityExtendedMenu, IDebuggable {
    public final SingleFluidTank fluidTank = new SingleFluidTank(16000, SingleFluidTank.TankAccess.OPEN, this::requestColumnBalance);
    public final FluidSmoother smoothedTank = new FluidSmoother(this.fluidTank::getAmountMb, this.fluidTank::getFluidStack, this.fluidTank::getCapacityMb);
    private int lastComparatorLevel;
    private int lastSyncedAmount = -1;
    private FluidStack lastSyncedFluid = FluidStack.EMPTY;
    private boolean pendingColumnBalance;
+   private static final AtomicInteger COLUMN_EPOCH = new AtomicInteger();
+   @Nullable
+   private List<TileTank> cachedColumn;
+   private int cachedColumnEpoch;
 
    public TileTank(BlockPos pos, BlockState state) {
       super(BCFactoryBlockEntities.TANK, pos, state);
@@ -99,14 +95,7 @@ public class TileTank extends BlockEntity implements MenuProvider, BlockEntityEx
                this.lastSyncedAmount = currentAmount;
                this.lastSyncedFluid = currentFluid.isEmpty() ? FluidStack.EMPTY : currentFluid.copyWithAmount(1);
                this.setChanged();
-               if (this.level instanceof ServerLevel level) {
-                  Packet<?> packet = this.getUpdatePacket();
-                  if (packet != null) {
-                     for (ServerPlayer player : PlayerLookup.tracking(level, this.getBlockPos())) {
-                        player.connection.send(packet);
-                     }
-                  }
-               }
+               MessageUtil.sendUpdateToTrackingPlayers(this);
             }
 
             int compLevel = this.getComparatorLevel();
@@ -139,16 +128,6 @@ public class TileTank extends BlockEntity implements MenuProvider, BlockEntityEx
          this.smoothedTank.getDebugInfo(left, right, side);
          left.add("shown = " + (int)this.smoothedTank.getDisplayAmount() + ", target = " + this.fluidTank.getAmountMb());
       }
-   }
-
-   @Override
-   public CompoundTag getUpdateTag(Provider registries) {
-      return this.saveCustomOnly(registries);
-   }
-
-   @Override
-   public Packet<ClientGamePacketListener> getUpdatePacket() {
-      return ClientboundBlockEntityDataPacket.create(this);
    }
 
    public void balanceTankFluids() {
@@ -212,6 +191,16 @@ public class TileTank extends BlockEntity implements MenuProvider, BlockEntityEx
          return Collections.singletonList(this);
       }
 
+      int epoch = COLUMN_EPOCH.get();
+      if (this.cachedColumn == null || this.cachedColumnEpoch != epoch) {
+         this.cachedColumn = this.walkTankColumn();
+         this.cachedColumnEpoch = epoch;
+      }
+
+      return this.cachedColumn;
+   }
+
+   private List<TileTank> walkTankColumn() {
       Deque<TileTank> tanks = new ArrayDeque<>();
       tanks.add(this);
       TileTank prevTank = this;
@@ -228,7 +217,19 @@ public class TileTank extends BlockEntity implements MenuProvider, BlockEntityEx
          prevTank = tankBelow;
       }
 
-      return new ArrayList<>(tanks);
+      return Collections.unmodifiableList(new ArrayList<>(tanks));
+   }
+
+   @Override
+   public void clearRemoved() {
+      super.clearRemoved();
+      COLUMN_EPOCH.incrementAndGet();
+   }
+
+   @Override
+   public void setRemoved() {
+      super.setRemoved();
+      COLUMN_EPOCH.incrementAndGet();
    }
 
    public TankColumnFluidStorage getColumnFluidStorage() {
@@ -239,18 +240,14 @@ public class TileTank extends BlockEntity implements MenuProvider, BlockEntityEx
       this.pendingColumnBalance = true;
    }
 
-   //? if >= 1.21.10 {
    @Override
-   //?}
    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
       if (this.level != null && !this.level.isClientSide()) {
          this.dropSegmentContents(pos);
          this.notifyColumnNeighborsOnRemoval();
       }
 
-      //? if >= 1.21.10 {
       super.preRemoveSideEffects(pos, state);
-      //?}
    }
 
    private void dropSegmentContents(BlockPos pos) {
@@ -271,34 +268,12 @@ public class TileTank extends BlockEntity implements MenuProvider, BlockEntityEx
       }
    }
 
-   //? if >= 1.21.10 {
    @Override
-   protected void saveAdditional(ValueOutput output) {
-      super.saveAdditional(output);
-      this.writeData(new BcValueOut(output));
-   }
-
-   @Override
-   public void loadAdditional(ValueInput input) {
-      super.loadAdditional(input);
-      buildcraft.lib.tile.BcBlockEntity.guardTileRead(this, () -> this.readData(new BcValueIn(input)));
-   }
-   //?} else {
-   /*protected void saveAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-      super.saveAdditional(tag, registries);
-      this.writeData(new BcValueOut(tag, registries));
-   }
-
-   protected void loadAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-      super.loadAdditional(tag, registries);
-      buildcraft.lib.tile.BcBlockEntity.guardTileRead(this, () -> this.readData(new BcValueIn(tag, registries)));
-   }
-   *///?}
-
    protected void writeData(BcValueOut output) {
       this.fluidTank.serialize(output);
    }
 
+   @Override
    protected void readData(BcValueIn input) {
       this.fluidTank.deserialize(input);
       this.pendingColumnBalance = true;

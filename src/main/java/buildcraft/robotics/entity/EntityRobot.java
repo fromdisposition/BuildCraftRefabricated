@@ -871,7 +871,6 @@ public class EntityRobot extends EntityRobotBase {
          for (int i = 0; i < this.inv.length; i++) {
             final int slot = i;
             if (invTag.contains("slot" + i)) {
-               invTag.get("slot" + i);
                ItemStack.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, invTag.get("slot" + i)).result().ifPresent(s -> this.inv[slot] = s);
             }
          }

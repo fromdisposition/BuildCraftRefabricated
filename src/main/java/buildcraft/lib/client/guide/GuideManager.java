@@ -8,7 +8,6 @@ package buildcraft.lib.client.guide;
 
 import buildcraft.api.core.BCDebugging;
 import buildcraft.api.core.BCLog;
-import buildcraft.api.registry.EventBuildCraftReload;
 import buildcraft.api.statements.IStatement;
 import buildcraft.builders.BCBuildersStatements;
 import buildcraft.lib.client.guide.block.BlockGuidePageMapperRegistry;
@@ -129,19 +128,8 @@ public enum GuideManager {
       return this.hiddenStatements.contains(statement);
    }
 
-   public void onRegistryReload(EventBuildCraftReload.FinishLoad event) {
-      if (!this.isInReload) {
-         if (!event.manager.isLoadingAll()) {
-            if (event.reloadingRegistries.contains(GuideBookRegistry.INSTANCE)) {
-               if (Minecraft.getInstance().level != null) {
-                  this.reload();
-               }
-            }
-         }
-      }
-   }
-
    public void onResourceManagerReload(ResourceManager resourceManager) {
+      GuideBookRegistry.INSTANCE.reload(resourceManager);
       if (!this.contents.isEmpty()) {
          this.reload(resourceManager);
       }
@@ -172,7 +160,6 @@ public enum GuideManager {
 
    private void reload0(ResourceManager resourceManager) {
       Stopwatch watch = Stopwatch.createStarted();
-      GuideBookRegistry.INSTANCE.reload();
       GuidePageRegistry.INSTANCE.reload(resourceManager);
       this.entries.clear();
       GuidePageRegistry manager = GuidePageRegistry.INSTANCE;
@@ -203,6 +190,7 @@ public enum GuideManager {
       }
 
       this.pages.clear();
+      this.generatedPages.clear();
       String currentLanguage = Minecraft.getInstance().getLanguageManager().getSelected();
       String langCode;
       if (currentLanguage == null) {
@@ -739,7 +727,11 @@ public enum GuideManager {
          }
       }
 
-      return this.generatedPages.computeIfAbsent(new ItemStackKey(stack), key -> GuideRecipeFallbackPage.createFactory(stack));
+      return this.generatedPages.computeIfAbsent(new ItemStackKey(stack), key -> GuideRecipeFallbackPage.createFactory(key.baseStack.copy()));
+   }
+
+   public void clearGeneratedPages() {
+      this.generatedPages.clear();
    }
 
    public ContentsNodeGui getGuiContents(GuiGuide gui, GuidePageContents guidePageContents, TypeOrder sortingOrder) {

@@ -91,7 +91,6 @@ public final class BcTransfers {
    public static synchronized void init() {
       if (!initialized) {
          initialized = true;
-         VanillaTransferFallbacks.register();
          ItemFluidNativeFallbacks.register();
       }
    }

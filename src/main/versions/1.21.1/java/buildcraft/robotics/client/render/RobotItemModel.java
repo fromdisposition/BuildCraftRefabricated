@@ -6,13 +6,10 @@
 
 package buildcraft.robotics.client.render;
 
-import buildcraft.lib.client.model.MutableQuad;
 import buildcraft.lib.client.render.BCLibRenderTypes;
 import buildcraft.robotics.BCRoboticsItems;
 import buildcraft.robotics.item.ItemRobot;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.PoseStack.Pose;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.Collections;
 import java.util.List;
 import javax.annotation.Nullable;
@@ -55,11 +52,7 @@ public class RobotItemModel implements BakedModel {
             )
       );
       poseStack.scale(scale, scale, scale);
-      VertexConsumer body = buffers.getBuffer(BCLibRenderTypes.entityCutout(RenderRobot.tex(texture)));
-      Pose pose = poseStack.last();
-      for (MutableQuad face : RenderRobot.FACES) {
-         face.colourf(1.0F, 1.0F, 1.0F, 1.0F).lighti(light).render(pose, body);
-      }
+      RobotRenderGeometry.renderFaces(poseStack.last(), buffers.getBuffer(BCLibRenderTypes.entityCutout(RobotRenderGeometry.tex(texture))), 1.0F, light);
 
       poseStack.popPose();
    }

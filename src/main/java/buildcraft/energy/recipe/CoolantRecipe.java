@@ -117,6 +117,6 @@ public record CoolantRecipe(
    }
 
    public boolean matchesFluid(Fluid other) {
-      return fluid.isSame(other);
+      return buildcraft.lib.fluid.FluidCompat.same(fluid, other);
    }
 }

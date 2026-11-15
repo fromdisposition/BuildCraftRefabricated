@@ -55,7 +55,7 @@ public interface FluidInstance
    Holder<Fluid> typeHolder();
 
    default boolean is(Fluid fluid) {
-      return typeHolder().value().isSame(fluid);
+      return buildcraft.lib.fluid.FluidCompat.same(typeHolder().value(), fluid);
    }
 
    default boolean is(TagKey<Fluid> tag) {

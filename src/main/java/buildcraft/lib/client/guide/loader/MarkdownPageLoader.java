@@ -8,7 +8,7 @@ package buildcraft.lib.client.guide.loader;
 
 import buildcraft.api.core.BCDebugging;
 import buildcraft.lib.fabric.BcRegistryUtil;
-import buildcraft.api.registry.IScriptableRegistry;
+import buildcraft.lib.misc.OptionallyDisabled;
 import buildcraft.lib.client.guide.entry.PageEntry;
 import buildcraft.lib.client.guide.parts.GuidePageFactory;
 import buildcraft.lib.client.guide.parts.GuidePartFactory;
@@ -26,36 +26,36 @@ public enum MarkdownPageLoader implements IPageLoaderText {
 
    public static final boolean DEBUG = BCDebugging.shouldDebugLog("lib.markdown");
 
-   public static IScriptableRegistry.OptionallyDisabled<ItemStack> parseItemStack(String line) {
+   public static OptionallyDisabled<ItemStack> parseItemStack(String line) {
       String[] args = line.split(",");
       if (args.length == 0) {
-         return new IScriptableRegistry.OptionallyDisabled<>(line + " was not a valid complex item string!");
+         return new OptionallyDisabled<>(line + " was not a valid complex item string!");
       }
 
       Identifier itemId = Identifier.tryParse(args[0].trim());
       if (itemId == null) {
-         return new IScriptableRegistry.OptionallyDisabled<>(args[0] + " was not a valid item identifier!");
+         return new OptionallyDisabled<>(args[0] + " was not a valid item identifier!");
       }
 
       Item item = BcRegistryUtil.getItem(itemId);
       if (item == null) {
-         return new IScriptableRegistry.OptionallyDisabled<>(args[0] + " was not a valid item!");
+         return new OptionallyDisabled<>(args[0] + " was not a valid item!");
       }
 
       ItemStack stack = new ItemStack(item);
       if (args.length == 1) {
-         return new IScriptableRegistry.OptionallyDisabled<>(stack);
+         return new OptionallyDisabled<>(stack);
       }
 
       int stackSize;
       try {
          stackSize = Integer.parseInt(args[1].trim());
       } catch (NumberFormatException nfe) {
-         return new IScriptableRegistry.OptionallyDisabled<>(args[1] + " was not a valid number: " + nfe.getLocalizedMessage());
+         return new OptionallyDisabled<>(args[1] + " was not a valid number: " + nfe.getLocalizedMessage());
       }
 
       stack.setCount(stackSize);
-      return new IScriptableRegistry.OptionallyDisabled<>(stack);
+      return new OptionallyDisabled<>(stack);
    }
 
    @Override

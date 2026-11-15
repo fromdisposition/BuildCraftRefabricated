@@ -8,10 +8,13 @@ package buildcraft.transport.net;
 
 import buildcraft.lib.net.BcPacketDistributor;
 import buildcraft.lib.net.PlayerBatchQueue;
+import java.util.Collection;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import org.jspecify.annotations.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import buildcraft.lib.nbt.BcProfiler;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
@@ -41,7 +44,17 @@ public final class PipeItemMessageQueue {
       Level world, BlockPos pos, ItemStack stack, int stackCount, boolean toCenter, Direction side, @Nullable DyeColor colour, int timeToDest
    ) {
       if (world instanceof ServerLevel server) {
-         QUEUE.forTracking(server, pos, (player, packet) -> packet.append(pos, stack, stackCount, toCenter, side, colour, timeToDest));
+         Collection<ServerPlayer> trackers = PlayerLookup.tracking(server, pos);
+         if (trackers.isEmpty()) {
+            return;
+         }
+
+         int size = MessageMultiPipeItem.encodedSize(stack, server.registryAccess());
+         ItemStack visual = size < 0 ? new ItemStack(stack.getItem()) : stack.copy();
+         int bytes = size < 0 ? MessageMultiPipeItem.encodedSize(visual, server.registryAccess()) : size;
+         for (ServerPlayer player : trackers) {
+            QUEUE.getOrCreate(player).append(pos, visual, bytes, stackCount, toCenter, side, colour, timeToDest);
+         }
       }
    }
 }

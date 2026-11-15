@@ -3,7 +3,6 @@
   "package": "buildcraft.lib.fabric.mixin",
   "compatibilityLevel": "${mixin_compat_level}",
   "mixins": [
-    "BucketItemAccessor",
     "EntityBcFluidPhysicsMixin",
     "LevelMixin",
     "ShapelessRecipeAccessor"
@@ -12,10 +11,12 @@
     "client.GhostSlotsInvokerMixin",
     "client.ClientLevelParticleMixin",
     "client.GuiGraphicsExtractorAccessor",
+    "client.ItemModelWrapperAccessor",
     "client.ModelManagerMixin",
     "client.FogRendererBcFluidMixin",
     "client.CameraBcFluidMixin",
-    "client.ScreenEffectRendererBcFluidMixin"
+    "client.ScreenEffectRendererBcFluidMixin",
+    "client.TextureAtlasUploadMixin"
   ],
   "injectors": {
     "defaultRequire": 1

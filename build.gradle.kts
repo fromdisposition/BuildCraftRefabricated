@@ -142,8 +142,6 @@ val curVer = sc.current.version
 val activeVer = Regex("stonecutter active \"([^\"]+)\"")
     .find(rootProject.file("stonecutter.gradle.kts").readText())?.groupValues?.get(1)
 val rawVersionsRoot = rootProject.projectDir.resolve("src/main/versions")
-val srcVersionsRoot = if (curVer == activeVer) rawVersionsRoot
-    else projectDir.resolve("build/generated/stonecutter/main/versions")
 val overrideDirNames = buildList {
     if (rawVersionsRoot.resolve("$curVer/java").exists()) add(curVer)
     (rawVersionsRoot.listFiles() ?: emptyArray())
@@ -166,11 +164,16 @@ if (overrideDirNames.isNotEmpty()) {
         rawRoot.walkTopDown().filter { it.isFile && it.extension == "java" }
             .forEach { pathOwner.putIfAbsent(it.relativeTo(rawRoot).invariantSeparatorsPath, dn) }
     }
-    val srcRoots = overrideDirNames.associateWith { srcVersionsRoot.resolve("$it/java") }
+    val srcRoots = overrideDirNames.associateWith {
+        if (curVer == activeVer) rawVersionsRoot.resolve("$it/java")
+        else projectDir.resolve("build/generated/stonecutter/main/java-%08x".format("src/main/versions/$it/java".hashCode()))
+    }
     val prefixes = srcRoots.mapValues { it.value.path.replace('\\', '/') + "/" }
+    sourceSets.named("main") {
+        java { overrideDirNames.forEach { srcDir("src/main/versions/$it/java") } }
+    }
     afterEvaluate {
         tasks.named<JavaCompile>("compileJava").configure {
-            srcRoots.values.forEach { source(it) }
             exclude { el ->
                 if (el.isDirectory) return@exclude false
                 val rel = el.relativePath.pathString.replace('\\', '/')
@@ -199,7 +202,7 @@ dependencies {
     val fabricApi = "net.fabricmc.fabric-api:fabric-api:${sc.properties.raw("deps", "fabric_api")}"
     if (sc.current.parsed < "26.1") modImplementation(fabricApi) else implementation(fabricApi)
 
-    implementation("org.jspecify:jspecify:1.0.0")
+    implementation("org.jspecify:jspecify:1.0.1")
     implementation("javax.annotation:javax.annotation-api:1.3.2")
     implementation("com.google.code.findbugs:jsr305:3.0.2")
 

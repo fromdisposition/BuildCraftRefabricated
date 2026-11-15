@@ -86,10 +86,9 @@ public abstract class GuiElectricEngine<T extends TileElectricEngineBase, M exte
                if (this.contains(GuiElectricEngine.this.mainGui.mouse)) {
                   List<String> lines = new ArrayList<>();
                   lines.add(LocaleUtil.localize("buildcraft.gui.rf_engine.upgrade_types"));
-                  TileElectricEngineBase.initUpgrades();
                   String unitLabel = LocaleUtil.localize("buildcraft.gui.rf_engine.upgrade_rate_unit_mj");
 
-                  for (Entry<Item, Long> entry : TileElectricEngineBase.UPGRADE_VALUES.entrySet()) {
+                  for (Entry<Item, Long> entry : TileElectricEngineBase.upgradeValues().entrySet()) {
                      String itemName = new ItemStack((ItemLike) entry.getKey()).getHoverName().getString();
                      long mjPerSecond = entry.getValue() * 20L / MjAPI.MJ;
                      lines.add(itemName + " = +" + mjPerSecond + " " + unitLabel);

@@ -6,7 +6,6 @@
 
 package buildcraft.lib.engine;
 
-import buildcraft.lib.nbt.BcAuth;
 import buildcraft.api.enums.EnumPowerStage;
 import buildcraft.api.mj.IMjConnector;
 import buildcraft.api.mj.IMjReceiver;
@@ -20,18 +19,12 @@ import buildcraft.lib.misc.AdvancementUtil;
 import buildcraft.lib.misc.LocaleUtil;
 import com.mojang.authlib.GameProfile;
 import java.util.List;
-import java.util.UUID;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.HolderLookup.Provider;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.Identifier;
 import buildcraft.lib.nbt.BcProfiler;
 import net.minecraft.util.RandomSource;
@@ -44,14 +37,12 @@ import net.minecraft.world.level.Level.ExplosionInteraction;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import buildcraft.lib.nbt.BcOwnerNbt;
 import buildcraft.lib.nbt.BcValueIn;
 import buildcraft.lib.nbt.BcValueOut;
-//? if >= 1.21.10 {
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
-//?}
+import buildcraft.lib.tile.BcBaseBlockEntity;
 
-public abstract class TileEngineBase_BC8 extends BlockEntity implements IDebuggable {
+public abstract class TileEngineBase_BC8 extends BcBaseBlockEntity implements IDebuggable {
    public static final Identifier ADVANCEMENT_TO_MUCH_POWER = Identifier.parse("buildcraftenergy:to_much_power");
    public static final float MIN_HEAT = 20.0F;
    public static final float MAX_HEAT = 250.0F;
@@ -192,17 +183,13 @@ public abstract class TileEngineBase_BC8 extends BlockEntity implements IDebugga
       return this.powerStage;
    }
 
-   //? if >= 1.21.10 {
    @Override
-   //?}
    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
       if (this.level != null && !this.level.isClientSide()) {
          this.dropEngineContents(pos);
       }
 
-      //? if >= 1.21.10 {
       super.preRemoveSideEffects(pos, state);
-      //?}
    }
 
    protected void dropEngineContents(BlockPos pos) {
@@ -566,16 +553,6 @@ public abstract class TileEngineBase_BC8 extends BlockEntity implements IDebugga
    }
 
    @Override
-   public CompoundTag getUpdateTag(Provider registries) {
-      return this.saveCustomOnly(registries);
-   }
-
-   @Override
-   public Packet<ClientGamePacketListener> getUpdatePacket() {
-      return ClientboundBlockEntityDataPacket.create(this);
-   }
-
-   @Override
    public void getDebugInfo(List<String> left, List<String> right, Direction side) {
       left.add("facing = " + this.orientation);
       left.add("heat = " + LocaleUtil.localizeHeat(this.heat) + " -- " + String.format("%.2f %%", this.getHeatLevel() * 100.0F));
@@ -585,40 +562,7 @@ public abstract class TileEngineBase_BC8 extends BlockEntity implements IDebugga
       left.add("last = " + LocaleUtil.localizeMjFlow(this.currentOutput));
    }
 
-   //? if >= 1.21.10 {
    @Override
-   protected void saveAdditional(ValueOutput output) {
-      super.saveAdditional(output);
-      this.writeData(new BcValueOut(output));
-   }
-
-   @Override
-   public void loadAdditional(ValueInput input) {
-      super.loadAdditional(input);
-      this.readDataGuarded(new BcValueIn(input));
-   }
-   //?} else {
-   /*protected void saveAdditional(CompoundTag tag, Provider registries) {
-      super.saveAdditional(tag, registries);
-      this.writeData(new BcValueOut(tag, registries));
-   }
-
-   protected void loadAdditional(CompoundTag tag, Provider registries) {
-      super.loadAdditional(tag, registries);
-      this.readDataGuarded(new BcValueIn(tag, registries));
-   }
-   *///?}
-
-   // A read exception escaping loadAdditional would leave the engine empty and the next save would persist that.
-   private void readDataGuarded(BcValueIn input) {
-      try {
-         this.readData(input);
-      } catch (Exception e) {
-         buildcraft.api.core.BCLog.logger.error("[lib.engine] Failed to read engine data at " + this.worldPosition
-            + "; keeping the partially loaded state so the save is not overwritten with an empty tile", e);
-      }
-   }
-
    protected void writeData(BcValueOut output) {
       output.putByte("orientation", (byte)this.orientation.ordinal());
       output.putLong("power", this.power);
@@ -627,14 +571,10 @@ public abstract class TileEngineBase_BC8 extends BlockEntity implements IDebugga
       output.putBoolean("isPumping", this.isPumping);
       output.putBoolean("isRedstonePowered", this.isRedstonePowered);
       output.putByte("powerStage", (byte)this.powerStage.ordinal());
-      if (this.owner != null && BcAuth.id(this.owner) != null) {
-         output.putString("ownerUUID", BcAuth.id(this.owner).toString());
-         if (BcAuth.name(this.owner) != null) {
-            output.putString("ownerName", BcAuth.name(this.owner));
-         }
-      }
+      BcOwnerNbt.write(output, this.owner);
    }
 
+   @Override
    protected void readData(BcValueIn input) {
       int ord = input.getByteOr("orientation", (byte)Direction.UP.ordinal());
       this.orientation = Direction.values()[Math.min(ord, 5)];
@@ -645,15 +585,6 @@ public abstract class TileEngineBase_BC8 extends BlockEntity implements IDebugga
       this.isRedstonePowered = input.getBooleanOr("isRedstonePowered", false);
       int ps = input.getByteOr("powerStage", (byte)0);
       this.powerStage = EnumPowerStage.VALUES[Math.min(ps, EnumPowerStage.VALUES.length - 1)];
-      String uuidStr = input.getStringOr("ownerUUID", "");
-      if (!uuidStr.isEmpty()) {
-         try {
-            UUID uuid = UUID.fromString(uuidStr);
-            String name = input.getStringOr("ownerName", "Unknown");
-            this.owner = new GameProfile(uuid, name);
-         } catch (IllegalArgumentException e) {
-            this.owner = null;
-         }
-      }
+      this.owner = BcOwnerNbt.read(input, this.owner);
    }
 }

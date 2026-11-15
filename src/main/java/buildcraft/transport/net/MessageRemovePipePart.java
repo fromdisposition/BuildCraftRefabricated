@@ -39,9 +39,9 @@ public record MessageRemovePipePart(BlockPos pos, float lx, float ly, float lz) 
 
    private static MessageRemovePipePart decode(RegistryFriendlyByteBuf buf) {
       BlockPos pos = buf.readBlockPos();
-      float lx = Mth.clamp(buf.readFloat(), 0.0F, 1.0F);
-      float ly = Mth.clamp(buf.readFloat(), 0.0F, 1.0F);
-      float lz = Mth.clamp(buf.readFloat(), 0.0F, 1.0F);
+      float lx = Math.clamp(buf.readFloat(), 0.0F, 1.0F);
+      float ly = Math.clamp(buf.readFloat(), 0.0F, 1.0F);
+      float lz = Math.clamp(buf.readFloat(), 0.0F, 1.0F);
       return new MessageRemovePipePart(pos, lx, ly, lz);
    }
 

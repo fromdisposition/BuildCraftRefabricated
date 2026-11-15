@@ -15,7 +15,8 @@ import java.util.function.Predicate;
 //? if >= 26.1 {
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadEmitter;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
-//?} else {
+//?}
+//? if < 26.1 {
 /*import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 *///?}
@@ -73,11 +74,10 @@ public class PipeBlockStateModel implements BlockStateModel {
    ) {
       this.vanillaDelegate.emitQuads(emitter, blockView, pos, state, random, cullTest);
       if (blockView.getBlockEntityRenderData(pos) instanceof PipeModelKey key) {
-         PipeModelCacheBase.PipeBaseCutoutKey cutoutKey = new PipeModelCacheBase.PipeBaseCutoutKey(key);
-         emitQuads(emitter, PipeMutableQuadCache.cutoutQuads(cutoutKey), ChunkSectionLayer.CUTOUT, cullTest);
+         emitQuads(emitter, PipeMutableQuadCache.cutoutQuads(key.bodyKey()), ChunkSectionLayer.CUTOUT, cullTest);
          if (key.colour != null) {
             int alpha = key.definition != null && key.definition.flowType == PipeApi.flowFluids ? 255 : ModelPipe.PIPE_PAINT_ALPHA;
-            emitQuads(emitter, PipeMutableQuadCache.maskQuads(cutoutKey, alpha), ChunkSectionLayer.TRANSLUCENT, cullTest);
+            emitQuads(emitter, PipeMutableQuadCache.maskQuads(key.bodyKey(), alpha), ChunkSectionLayer.TRANSLUCENT, cullTest);
          }
       }
    }
@@ -115,7 +115,7 @@ public class PipeBlockStateModel implements BlockStateModel {
    }
 
    /** Used to cull boundary caps like vanilla full-block faces: skips hidden geometry and avoids z-fighting the neighbour. */
-   private static Direction boundaryFace(MutableQuad q) {
+   static Direction boundaryFace(MutableQuad q) {
       MutableVertex v0 = q.vertex_0;
       MutableVertex v1 = q.vertex_1;
       MutableVertex v2 = q.vertex_2;

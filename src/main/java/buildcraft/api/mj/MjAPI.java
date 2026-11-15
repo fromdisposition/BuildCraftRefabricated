@@ -20,7 +20,9 @@ public class MjAPI {
    public static final long MJ = ONE_MINECRAFT_JOULE;
    /** Team Reborn / RebornCore {@code PowerSystem.ABBREVIATION} — cable unit label, not MJ. */
    public static final String EXTERNAL_ENERGY_UNIT = "E";
+   @Deprecated
    public static final DecimalFormat MJ_DISPLAY_FORMAT = new DecimalFormat("#,##0.##");
+   private static final ThreadLocal<DecimalFormat> MJ_FORMAT = ThreadLocal.withInitial(() -> new DecimalFormat("#,##0.##"));
    public static IMjEffectManager EFFECT_MANAGER = MjAPI.NullaryEffectManager.INSTANCE;
 
    /**
@@ -54,7 +56,7 @@ public class MjAPI {
    }
 
    private static String formatMjInternal(double val) {
-      return MJ_DISPLAY_FORMAT.format(val);
+      return MJ_FORMAT.get().format(val);
    }
 
    public static MjRfConversion getRfConversion() {

@@ -18,7 +18,13 @@ import buildcraft.factory.gui.GuiTank;
 import buildcraft.lib.client.BCTooltips;
 //? if < 26.1 {
 /*import buildcraft.factory.BCFactoryBlocks;
-import net.fabricmc.fabric.api.client.rendering.v1.BlockRenderLayerMap;
+*///?}
+//? if < 1.21.10 {
+/*import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.minecraft.client.renderer.rendertype.RenderType;
+*///?} else if < 26.1 {
+/*import net.fabricmc.fabric.api.client.rendering.v1.BlockRenderLayerMap;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 *///?}
 import net.minecraft.client.gui.screens.MenuScreens;
@@ -42,14 +48,24 @@ public final class BCFactoryFabricClient {
       BlockEntityRenderers.register(BCFactoryBlockEntities.PUMP, RenderPump::new);
       BlockEntityRenderers.register(BCFactoryBlockEntities.MINING_WELL, RenderMiningWell::new);
       // Invisible shaft must stay unculled; 1.21.1 has no affectedByCulling hook, so it sets Entity.noCulling instead.
+      //? if >= 1.21.10 {
       EntityRenderers.register(BCFactoryEntities.MINER_SHAFT, context -> new NoopRenderer<EntityMinerShaft>(context) {
          @Override
          protected boolean affectedByCulling(EntityMinerShaft entity) {
             return false;
          }
       });
+      //?} else {
+      /*// vanilla EntityRenderers.register is private on 1.21.1, so the noop renderer goes through Fabric's registry.
+      EntityRendererRegistry.register(BCFactoryEntities.MINER_SHAFT, NoopRenderer::new);
+      *///?}
       // 1.21.x ignores the model JSON render_type field, so BlockRenderLayerMap must set these blocks' layer explicitly or they render opaque SOLID.
-      //? if < 26.1 {
+      //? if < 1.21.10 {
+      /*BlockRenderLayerMap.INSTANCE.putBlock(BCFactoryBlocks.TANK, RenderType.cutout());
+      BlockRenderLayerMap.INSTANCE.putBlock(BCFactoryBlocks.DISTILLER, RenderType.cutout());
+      BlockRenderLayerMap.INSTANCE.putBlock(BCFactoryBlocks.HEAT_EXCHANGE, RenderType.translucent());
+      BlockRenderLayerMap.INSTANCE.putBlock(BCFactoryBlocks.WATER_GEL, RenderType.translucent());
+      *///?} else if < 26.1 {
       /*BlockRenderLayerMap.putBlock(BCFactoryBlocks.TANK, ChunkSectionLayer.CUTOUT);
       BlockRenderLayerMap.putBlock(BCFactoryBlocks.DISTILLER, ChunkSectionLayer.CUTOUT);
       BlockRenderLayerMap.putBlock(BCFactoryBlocks.HEAT_EXCHANGE, ChunkSectionLayer.TRANSLUCENT);

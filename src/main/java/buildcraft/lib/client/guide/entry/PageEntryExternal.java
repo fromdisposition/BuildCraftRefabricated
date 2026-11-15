@@ -6,7 +6,7 @@
 
 package buildcraft.lib.client.guide.entry;
 
-import buildcraft.api.registry.IScriptableRegistry;
+import buildcraft.lib.misc.OptionallyDisabled;
 import buildcraft.lib.gui.ISimpleDrawable;
 import com.google.gson.JsonDeserializationContext;
 import com.google.gson.JsonObject;
@@ -20,9 +20,9 @@ public class PageEntryExternal extends PageValueType<String> {
    public static final PageEntryExternal INSTANCE = new PageEntryExternal();
 
    @Override
-   public IScriptableRegistry.OptionallyDisabled<PageEntry<String>> deserialize(Identifier name, JsonObject json, JsonDeserializationContext ctx) {
+   public OptionallyDisabled<PageEntry<String>> deserialize(Identifier name, JsonObject json, JsonDeserializationContext ctx) {
       String value = PageValue.getTitle(json);
-      return new IScriptableRegistry.OptionallyDisabled<>(new PageEntry<>(this, name, json, value));
+      return new OptionallyDisabled<>(new PageEntry<>(this, name, json, value));
    }
 
    @Override

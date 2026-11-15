@@ -8,7 +8,7 @@ package buildcraft.lib.client.guide.loader;
 
 import buildcraft.api.core.BCLog;
 import buildcraft.api.core.InvalidInputDataException;
-import buildcraft.api.registry.IScriptableRegistry;
+import buildcraft.lib.misc.OptionallyDisabled;
 import buildcraft.lib.client.guide.GuiGuide;
 import buildcraft.lib.client.guide.GuideManager;
 import buildcraft.lib.client.guide.GuidePageRegistry;
@@ -539,7 +539,7 @@ public enum XmlPageLoader implements IPageLoaderText {
                return null;
             }
 
-            IScriptableRegistry.OptionallyDisabled<PageLink> linkq = uncheckedCreateLink(valueType, to, prof);
+            OptionallyDisabled<PageLink> linkq = uncheckedCreateLink(valueType, to, prof);
             if (!linkq.isPresent()) {
                BCLog.logger.warn("[lib.guide.loader.xml] Found a link tag that didn't link to anything valid: " + linkq.getDisabledReason() + " " + tag);
                return null;
@@ -553,8 +553,8 @@ public enum XmlPageLoader implements IPageLoaderText {
    }
 
    @SuppressWarnings("unchecked")
-   private static IScriptableRegistry.OptionallyDisabled<PageLink> uncheckedCreateLink(PageValueType<?> valueType, String to, ProfilerFiller prof) {
-      return (IScriptableRegistry.OptionallyDisabled<PageLink>)(Object)valueType.createLink(to, prof);
+   private static OptionallyDisabled<PageLink> uncheckedCreateLink(PageValueType<?> valueType, String to, ProfilerFiller prof) {
+      return (OptionallyDisabled<PageLink>)(Object)valueType.createLink(to, prof);
    }
 
    @Nullable
@@ -594,7 +594,7 @@ public enum XmlPageLoader implements IPageLoaderText {
                );
             return null;
          } else {
-            IScriptableRegistry.OptionallyDisabled<PageLink> linkq = uncheckedCreateLink(valueType, to, prof);
+            OptionallyDisabled<PageLink> linkq = uncheckedCreateLink(valueType, to, prof);
             if (!linkq.isPresent()) {
                BCLog.logger.warn("[lib.guide.loader.xml] Found a link tag that didn't link to anything valid: " + linkq.getDisabledReason() + " " + tag);
                return null;

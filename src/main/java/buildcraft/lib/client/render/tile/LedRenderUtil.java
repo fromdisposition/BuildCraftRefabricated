@@ -7,12 +7,10 @@
 package buildcraft.lib.client.render.tile;
 
 import buildcraft.lib.client.render.BCLibRenderTypes;
+import buildcraft.lib.client.render.GeometrySink;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.PoseStack.Pose;
-//? if >= 1.21.10 {
-import net.minecraft.client.renderer.SubmitNodeCollector;
-//?}
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 
@@ -31,18 +29,16 @@ public final class LedRenderUtil {
    }
 
    public static int energyColour(float fraction) {
-      return fraction > 0.01F ? COLOUR_ENERGY[Mth.clamp((int)(fraction * (COLOUR_ENERGY.length - 1)), 0, COLOUR_ENERGY.length - 1)] : COLOUR_OFF;
+      return fraction > 0.01F ? COLOUR_ENERGY[Math.clamp((int)(fraction * (COLOUR_ENERGY.length - 1)), 0, COLOUR_ENERGY.length - 1)] : COLOUR_OFF;
    }
 
    public static int stateColour(boolean working, boolean blocked) {
       return working ? COLOUR_GREEN_ON : blocked ? COLOUR_RED_ON : COLOUR_OFF;
    }
 
-   //? if >= 1.21.10 {
-   public static void submit(PoseStack poseStack, SubmitNodeCollector collector, RenderPartCube led, Direction skipFace, int colour) {
-      BcBerRenderUtil.submit(poseStack, collector, BCLibRenderTypes.led(), (pose, consumer) -> render(led, pose, consumer, skipFace, colour));
+   public static void submit(PoseStack poseStack, GeometrySink sink, RenderPartCube led, Direction skipFace, int colour) {
+      sink.submit(poseStack, BCLibRenderTypes.led(), (pose, consumer) -> render(led, pose, consumer, skipFace, colour));
    }
-   //?}
 
    public static void render(RenderPartCube led, Pose pose, VertexConsumer consumer, Direction skipFace, int colour) {
       led.center.colouri(colour);

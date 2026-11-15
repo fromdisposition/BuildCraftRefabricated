@@ -6,33 +6,46 @@
 
 package buildcraft.lib.guide;
 
-import buildcraft.api.registry.IReloadableRegistry;
-import buildcraft.lib.script.ScriptableRegistry;
+import buildcraft.api.core.BCLog;
+import com.google.gson.JsonParser;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
 import javax.annotation.Nullable;
+import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
 
-public class GuideBookRegistry extends ScriptableRegistry<GuideBook> {
+public final class GuideBookRegistry {
    public static final GuideBookRegistry INSTANCE = new GuideBookRegistry();
+   private static final FileToIdConverter BOOKS = FileToIdConverter.json("compat/buildcraft/book");
+   private final Map<Identifier, GuideBook> books = new HashMap<>();
 
    private GuideBookRegistry() {
-      super(IReloadableRegistry.PackType.DATA_PACK, "buildcraft/book");
-      this.addCustomType("", GuideBook.DESERIALISER);
+   }
+
+   public void reload(ResourceManager resourceManager) {
+      this.books.clear();
+
+      for (Map.Entry<Identifier, Resource> entry : BOOKS.listMatchingResources(resourceManager).entrySet()) {
+         Identifier name = BOOKS.fileToId(entry.getKey());
+         try (Reader reader = new InputStreamReader(entry.getValue().open(), StandardCharsets.UTF_8)) {
+            this.books.put(name, GuideBook.fromJson(name, JsonParser.parseReader(reader).getAsJsonObject()));
+         } catch (Exception e) {
+            BCLog.logger.warn("[lib.guide] Unable to load guide book " + name + " from " + entry.getKey(), e);
+         }
+      }
+   }
+
+   public Iterable<GuideBook> getAllEntries() {
+      return this.books.values();
    }
 
    @Nullable
    public GuideBook getBook(String bookName) {
-      Identifier loc = Identifier.parse(bookName);
-      GuideBook guideBook = this.getReloadableEntryMap().get(loc);
-      if (guideBook != null) {
-         return guideBook;
-      }
-
-      for (GuideBook book : this.getPermanent()) {
-         if (book.name.toString().equals(bookName)) {
-            return book;
-         }
-      }
-
-      return null;
+      return this.books.get(Identifier.parse(bookName));
    }
 }

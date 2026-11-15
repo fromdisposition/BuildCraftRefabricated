@@ -276,17 +276,6 @@ public class Box implements IBox {
       return PositionUtil.isOnFace(this.min, this.max, pos);
    }
 
-   public boolean doesIntersectWith(Box box) {
-      return this.isInitialized() && box.isInitialized()
-         ? this.min.getX() <= box.max.getX()
-            && this.max.getX() >= box.min.getX()
-            && this.min.getY() <= box.max.getY()
-            && this.max.getY() >= box.min.getY()
-            && this.min.getZ() <= box.max.getZ()
-            && this.max.getZ() >= box.min.getZ()
-         : false;
-   }
-
    public int getBlocksOnEdgeCount() {
       return PositionUtil.getCountOnEdge(this.min(), this.max());
    }

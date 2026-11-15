@@ -51,7 +51,8 @@ public class BCTransportClient {
             .register((model, context) -> context.state().getBlock() == BCTransportBlocks.PIPE_HOLDER ? new PipeBlockStateModel(model) : model)
       );
    }
-   //?} else {
+   //?}
+   //? if < 1.21.10 {
    /*public static void registerModelLoadingPlugin() {
       net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin.register(
          pluginContext -> pluginContext.modifyModelAfterBake()

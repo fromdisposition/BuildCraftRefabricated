@@ -11,7 +11,6 @@ import buildcraft.lib.misc.NBTUtilBC;
 import buildcraft.lib.misc.StackUtil;
 import buildcraft.lib.misc.VecUtil;
 import java.util.EnumSet;
-import java.util.function.Supplier;
 import javax.annotation.Nonnull;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -23,13 +22,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 public class TravellingItem {
-   @Nonnull
-   public final Supplier<ItemStack> clientItemLink;
    public int stackSize;
    public DyeColor colour;
    @Nonnull
    ItemStack stack;
-   int id = 0;
    boolean toCenter;
    double speed = 0.05;
    long tickStarted;
@@ -41,17 +37,9 @@ public class TravellingItem {
 
    public TravellingItem(@Nonnull ItemStack stack) {
       this.stack = stack;
-      this.clientItemLink = () -> ItemStack.EMPTY;
-   }
-
-   public TravellingItem(Supplier<ItemStack> clientStackLink, int count) {
-      this.clientItemLink = StackUtil.asNonNull(clientStackLink);
-      this.stackSize = count;
-      this.stack = StackUtil.EMPTY;
    }
 
    public TravellingItem(CompoundTag nbt, long tickNow) {
-      this.clientItemLink = () -> ItemStack.EMPTY;
       this.stack = NBTUtilBC.itemStackFromNBT(BcNbt.getCompound(nbt, "stack"));
       if (this.stack.isEmpty()) {
          CompoundTag stackTag = BcNbt.getCompound(nbt, "stack");
@@ -64,13 +52,17 @@ public class TravellingItem {
       this.colour = c == 0 ? null : DyeColor.byId(c - 1);
       this.toCenter = BcNbt.getBoolean(nbt, "toCenter", false);
       this.speed = BcNbt.getDouble(nbt, "speed", 0.05);
-      if (this.speed < 0.001) {
+      if (Double.isNaN(this.speed) || this.speed < 0.001) {
          this.speed = 0.001;
       }
 
       this.tickStarted = BcNbt.getInt(nbt, "tickStarted", 0) + tickNow;
       this.tickFinished = BcNbt.getInt(nbt, "tickFinished", 0) + tickNow;
       this.timeToDest = BcNbt.getInt(nbt, "timeToDest", 0);
+      if (this.timeToDest > Math.ceil(PipeFlowItems.MAX_PIPE_LENGTH / this.speed) || this.getCurrentDelay(tickNow) > this.timeToDest) {
+         this.genTimings(tickNow, 0.0);
+      }
+
       this.side = NBTUtilBC.readEnum(nbt.get("side"), Direction.class);
       if (this.side == null || this.timeToDest == 0) {
          this.toCenter = true;
@@ -161,10 +153,6 @@ public class TravellingItem {
       } else {
          return this.side;
       }
-   }
-
-   public boolean isVisible() {
-      return true;
    }
 
    public ItemStack getStack() {

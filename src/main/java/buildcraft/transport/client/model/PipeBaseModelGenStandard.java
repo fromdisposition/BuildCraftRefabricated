@@ -7,16 +7,16 @@
 package buildcraft.transport.client.model;
 
 import buildcraft.api.transport.pipe.EnumPipeColourType;
-import buildcraft.api.transport.pipe.PipeApi;
 import buildcraft.api.transport.pipe.PipeDefinition;
 import buildcraft.api.transport.pipe.PipeFaceTex;
 import buildcraft.lib.client.ColorBlindUtil;
+import buildcraft.lib.config.DetailedConfigOption;
 import buildcraft.lib.client.model.ModelUtil;
 import buildcraft.lib.client.model.MutableQuad;
 import buildcraft.lib.misc.ColourUtil;
 import buildcraft.lib.misc.SpriteUtil;
 import buildcraft.transport.BCTransportSprites;
-import com.google.common.collect.ImmutableList;
+import buildcraft.transport.client.model.key.PipeBaseCutoutKey;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -26,30 +26,21 @@ import java.util.concurrent.ConcurrentHashMap;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
-public enum PipeBaseModelGenStandard implements IPipeBaseModelGen {
-   INSTANCE;
-
+public final class PipeBaseModelGenStandard {
+   private static final DetailedConfigOption OPTION_INSIDE_COLOUR_MULT = new DetailedConfigOption("render.pipe.misc.inside.shade", "0.725");
    // Concurrent: read and lazily filled from chunk-build worker threads, not just the render thread.
-   private static final Map<Long, TextureAtlasSprite[]> SPRITES = new ConcurrentHashMap<>();
-   private static final Map<Long, TextureAtlasSprite[]> MASK_SPRITES = new ConcurrentHashMap<>();
+   private static final Map<PipeDefinition, TextureAtlasSprite[]> SPRITES = new ConcurrentHashMap<>();
+   private static final Map<PipeDefinition, TextureAtlasSprite[]> MASK_SPRITES = new ConcurrentHashMap<>();
    private static final Map<String, String> MASK_MAP = new HashMap<>();
    private static final MutableQuad[][][] QUADS;
-   private static final MutableQuad[][][] QUADS_COLOURED;
 
-   private static boolean isCb() {
-      return ColorBlindUtil.isActive();
-   }
-
-   static long defKey(PipeDefinition def, boolean cb) {
-      return (long)System.identityHashCode(def) << 32 | (cb ? 1L : 0L);
+   private PipeBaseModelGenStandard() {
    }
 
    private static String maybeCbName(String texName, boolean cb) {
@@ -62,20 +53,14 @@ public enum PipeBaseModelGenStandard implements IPipeBaseModelGen {
       return probe != null && probe != SpriteUtil.missingSprite() ? candidate : texName;
    }
 
-   @Override
-   public TextureAtlasSprite[] getItemSprites(PipeDefinition def) {
-      return SPRITES.get(defKey(def, isCb()));
-   }
-
    private static TextureAtlasSprite[] ensureSprites(PipeDefinition def) {
-      boolean cb = isCb();
-      long key = defKey(def, cb);
-      TextureAtlasSprite[] cached = SPRITES.get(key);
+      TextureAtlasSprite[] cached = SPRITES.get(def);
       if (cached != null) {
          return cached;
       }
 
       TextureAtlasSprite missing = SpriteUtil.missingSprite();
+      boolean cb = ColorBlindUtil.isActive();
       TextureAtlasSprite[] array = new TextureAtlasSprite[def.textures.length];
       boolean allResolved = true;
 
@@ -89,20 +74,19 @@ public enum PipeBaseModelGenStandard implements IPipeBaseModelGen {
       }
 
       if (allResolved) {
-         SPRITES.put(key, array);
+         SPRITES.put(def, array);
       }
 
       return array;
    }
 
    static TextureAtlasSprite[] ensureMaskSprites(PipeDefinition def) {
-      boolean cb = isCb();
-      long key = defKey(def, cb);
-      TextureAtlasSprite[] cached = MASK_SPRITES.get(key);
+      TextureAtlasSprite[] cached = MASK_SPRITES.get(def);
       if (cached != null) {
          return cached;
       }
 
+      boolean cb = ColorBlindUtil.isActive();
       TextureAtlasSprite missing = SpriteUtil.missingSprite();
       TextureAtlasSprite[] array = new TextureAtlasSprite[def.textures.length];
       boolean allResolved = true;
@@ -125,15 +109,16 @@ public enum PipeBaseModelGenStandard implements IPipeBaseModelGen {
       }
 
       if (allResolved) {
-         MASK_SPRITES.put(key, array);
+         MASK_SPRITES.put(def, array);
       }
 
       return array;
    }
 
    public static void onColorBlindToggle() {
+      clearSpriteCaches();
       // Quad template caches bake the colour-blind variant in without it being part of the key; must be dropped too.
-      PipeMutableQuadCache.clearCaches();
+      PipeMutableQuadCache.clear();
       Minecraft mc = Minecraft.getInstance();
       if (mc != null && mc.levelRenderer != null && mc.level != null) {
          //? if >= 26.2 {
@@ -165,20 +150,7 @@ public enum PipeBaseModelGenStandard implements IPipeBaseModelGen {
       }
    }
 
-   private static void dupInverted(MutableQuad[] quads) {
-      int halfLength = quads.length / 2;
-
-      for (int i = 0; i < halfLength; i++) {
-         int n = i + halfLength;
-         MutableQuad from = quads[i];
-         if (from != null) {
-            quads[n] = from.copyAndInvertNormal();
-         }
-      }
-   }
-
-   @Override
-   public List<MutableQuad> generateCutoutMutable(PipeModelCacheBase.PipeBaseCutoutKey key) {
+   static List<MutableQuad> cutout(PipeBaseCutoutKey key) {
       List<MutableQuad> quads = new ArrayList<>();
       TextureAtlasSprite[] spriteArray = key.definition != null ? ensureSprites(key.definition) : null;
       boolean seeThrough = isSeeThrough(spriteArray);
@@ -255,7 +227,7 @@ public enum PipeBaseModelGenStandard implements IPipeBaseModelGen {
    /** Coplanar quads through the body's block-entity transform and the shell's chunk-geometry transform z-fight. */
    private static final float MASK_SHELL_OFFSET = 0.001F;
 
-   public List<MutableQuad> generateMaskMutable(PipeModelCacheBase.PipeBaseCutoutKey key, int alpha) {
+   static List<MutableQuad> mask(PipeBaseCutoutKey key, int alpha) {
       if (key.colour != null && key.colourType == EnumPipeColourType.TRANSLUCENT) {
          List<MutableQuad> quads = new ArrayList<>();
          TextureAtlasSprite[] maskArray = key.definition != null ? ensureMaskSprites(key.definition) : null;
@@ -296,20 +268,8 @@ public enum PipeBaseModelGenStandard implements IPipeBaseModelGen {
       }
    }
 
-   @Override
-   public List<BakedQuad> generateCutout(PipeModelCacheBase.PipeBaseCutoutKey key) {
-      List<MutableQuad> quads = this.generateCutoutMutable(key);
-      List<BakedQuad> bakedQuads = new ArrayList<>();
-
-      for (MutableQuad q : quads) {
-         bakedQuads.add(q.toBakedBlock());
-      }
-
-      return bakedQuads;
-   }
-
    @Nullable
-   private static TextureAtlasSprite getBorderSprite(PipeModelCacheBase.PipeBaseCutoutKey key) {
+   private static TextureAtlasSprite getBorderSprite(PipeBaseCutoutKey key) {
       if (key.colour == null) {
          return null;
       } else if (key.colourType == EnumPipeColourType.BORDER_INNER) {
@@ -326,72 +286,6 @@ public enum PipeBaseModelGenStandard implements IPipeBaseModelGen {
 
    private static TextureAtlasSprite getSprite(TextureAtlasSprite[] array, int index) {
       return array != null && index >= 0 && index < array.length ? array[index] : SpriteUtil.missingSprite();
-   }
-
-   @Override
-   public List<BakedQuad> generateTranslucent(PipeModelCacheBase.PipeBaseTranslucentKey key) {
-      if (!key.shouldRender()) {
-         return ImmutableList.of();
-      }
-
-      List<MutableQuad> mutableQuads;
-      if (key.cutoutKey != null && key.cutoutKey.definition != null && key.cutoutKey.definition.flowType == PipeApi.flowFluids) {
-         if (key.cutoutKey.colour != null) {
-            return ImmutableList.of();
-         }
-
-         mutableQuads = this.generateMaskMutable(key.cutoutKey, 255);
-      } else {
-         mutableQuads = this.generateTranslucentMutable(key);
-      }
-
-      List<BakedQuad> bakedQuads = new ArrayList<>();
-
-      for (MutableQuad q : mutableQuads) {
-         bakedQuads.add(q.toBakedTranslucent());
-      }
-
-      return bakedQuads;
-   }
-
-   @Override
-   public List<MutableQuad> generateTranslucentMutable(PipeModelCacheBase.PipeBaseTranslucentKey key) {
-      if (!key.shouldRender()) {
-         return ImmutableList.of();
-      }
-
-      List<MutableQuad> quads = new ArrayList<>();
-      TextureAtlasSprite[] maskArray = key.cutoutKey != null && key.cutoutKey.definition != null ? ensureMaskSprites(key.cutoutKey.definition) : null;
-
-      for (Direction face : Direction.values()) {
-         float size = key.connections[face.ordinal()];
-         PipeFaceTex tex = key.cutoutKey != null ? (size > 0.0F ? key.cutoutKey.sideSprites[face.ordinal()] : key.cutoutKey.centerSprite) : null;
-         int quadsIndex = size > 0.0F ? 1 : 0;
-         if (tex != null) {
-            for (int i = 0; i < tex.getCount(); i++) {
-               TextureAtlasSprite maskSprite = getSprite(maskArray, tex, i);
-               int startIndex = quads.size();
-               addQuads(QUADS[quadsIndex][face.ordinal()], quads, maskSprite);
-
-               for (int q = startIndex; q < quads.size(); q++) {
-                  quads.get(q).multColouri(255, 255, 255, 76);
-               }
-            }
-         } else {
-            TextureAtlasSprite sprite = BCTransportSprites.PIPE_COLOUR.getSprite();
-            if (sprite == null) {
-               sprite = SpriteUtil.missingSprite();
-            }
-
-            addQuads(QUADS[quadsIndex][face.ordinal()], quads, sprite);
-         }
-      }
-
-      for (MutableQuad q : quads) {
-         q.setTint(1);
-      }
-
-      return quads;
    }
 
    private static int getPipeModelColour(DyeColor c) {
@@ -556,17 +450,7 @@ public enum PipeBaseModelGenStandard implements IPipeBaseModelGen {
       MASK_MAP.put("diamond_item_itemstack", "mask_diamond_item_itemstack");
       MASK_MAP.put("void_item", "mask_void_item");
       QUADS = new MutableQuad[2][][];
-      QUADS_COLOURED = new MutableQuad[2][][];
-      double colourOffset = 0.01;
-      Vec3[] faceOffset = new Vec3[6];
-
-      for (Direction face : Direction.values()) {
-         Vec3 dir = Vec3.atLowerCornerOf(face.getOpposite().getUnitVec3i());
-         faceOffset[face.ordinal()] = dir.scale(0.01);
-      }
-
       QUADS[0] = new MutableQuad[6][2];
-      QUADS_COLOURED[0] = new MutableQuad[6][2];
       Vector3f center = new Vector3f(0.5F, 0.5F, 0.5F);
       Vector3f radius = new Vector3f(0.25F, 0.25F, 0.25F);
       ModelUtil.UvFaceData uvs = new ModelUtil.UvFaceData();
@@ -578,13 +462,6 @@ public enum PipeBaseModelGenStandard implements IPipeBaseModelGen {
          quad.setDiffuse(quad.normalvf());
          QUADS[0][face.ordinal()][0] = quad;
          dupDarker(QUADS[0][face.ordinal()]);
-         MutableQuad[] colQuads = ModelUtil.createDoubleFace(face, center, radius, uvs);
-
-         for (MutableQuad q : colQuads) {
-            q.translatevd(faceOffset[face.ordinal()]);
-         }
-
-         QUADS_COLOURED[0][face.ordinal()] = colQuads;
       }
 
       int[][] uvsRot = new int[][]{{2, 0, 3, 3}, {0, 2, 1, 1}, {2, 0, 0, 2}, {0, 2, 2, 0}, {3, 3, 0, 2}, {1, 1, 2, 0}};
@@ -595,7 +472,6 @@ public enum PipeBaseModelGenStandard implements IPipeBaseModelGen {
          ModelUtil.UvFaceData.from16(12, 4, 16, 12)
       };
       QUADS[1] = new MutableQuad[6][8];
-      QUADS_COLOURED[1] = new MutableQuad[6][8];
 
       for (Direction side : Direction.values()) {
          Vector3f sCenter = new Vector3f(side.getStepX() * 0.375F, side.getStepY() * 0.375F, side.getStepZ() * 0.375F);
@@ -609,16 +485,12 @@ public enum PipeBaseModelGenStandard implements IPipeBaseModelGen {
             if (face.getAxis() != side.getAxis()) {
                MutableQuad quad = ModelUtil.createFace(face, sCenter, sRadius, types[i]);
                quad.rotateTextureUp(uvsRot[side.ordinal()][i]);
-               MutableQuad col = new MutableQuad(quad);
                quad.setDiffuse(quad.normalvf());
-               QUADS[1][side.ordinal()][i] = quad;
-               col.translatevd(faceOffset[face.ordinal()]);
-               QUADS_COLOURED[1][side.ordinal()][i++] = col;
+               QUADS[1][side.ordinal()][i++] = quad;
             }
          }
 
          dupDarker(QUADS[1][side.ordinal()]);
-         dupInverted(QUADS_COLOURED[1][side.ordinal()]);
       }
    }
 }

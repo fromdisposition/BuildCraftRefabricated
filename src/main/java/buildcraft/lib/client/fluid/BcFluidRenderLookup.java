@@ -59,10 +59,6 @@ public final class BcFluidRenderLookup {
       return resolveBakedSprite(stack.getFluid(), kind);
    }
 
-   public static TextureAtlasSprite sprite(Fluid fluid, SpriteKind kind) {
-      return resolveBakedSprite(fluid, kind);
-   }
-
    //? if >= 26.1 {
    private static FluidModel modelFor(Fluid fluid) {
       Minecraft minecraft = Minecraft.getInstance();
@@ -84,13 +80,9 @@ public final class BcFluidRenderLookup {
       return stack != null && !stack.isEmpty() ? resolveBakedSprite(stack.getFluid(), kind) : missingSprite();
    }
 
-   static TextureAtlasSprite resolveSprite(Fluid fluid, SpriteKind kind) {
-      return resolveBakedSprite(fluid, kind);
-   }
-
    private static TextureAtlasSprite resolveBakedSprite(Fluid fluid, SpriteKind kind) {
       Fluid canonical = FluidIdentity.canonicalFluid(fluid);
-      if (canonical.isSame(Fluids.EMPTY)) {
+      if (buildcraft.lib.fluid.FluidCompat.same(canonical, Fluids.EMPTY)) {
          return missingSprite();
       }
 
@@ -146,11 +138,11 @@ public final class BcFluidRenderLookup {
          return BcFluidTintUtil.computeAverageGuiTint(entry.texLight(), entry.texDark(), entry.heat());
       }
 
-      if (fluid.isSame(Fluids.WATER) || fluid.isSame(Fluids.FLOWING_WATER)) {
+      if (buildcraft.lib.fluid.FluidCompat.isWater(fluid)) {
          return 0xFF3F76E4;
       }
 
-      if (fluid.isSame(Fluids.LAVA) || fluid.isSame(Fluids.FLOWING_LAVA)) {
+      if (buildcraft.lib.fluid.FluidCompat.isLava(fluid)) {
          return BcFluidTintUtil.RENDER_TINT_WHITE;
       }
 
@@ -200,13 +192,9 @@ public final class BcFluidRenderLookup {
       return stack != null && !stack.isEmpty() && resolveTranslucent(stack.getFluid());
    }
 
-   public static boolean translucent(Fluid fluid) {
-      return resolveTranslucent(fluid);
-   }
-
    static boolean resolveTranslucent(Fluid fluid) {
       Fluid canonical = FluidIdentity.canonicalFluid(fluid);
-      if (canonical.isSame(Fluids.EMPTY)) {
+      if (buildcraft.lib.fluid.FluidCompat.same(canonical, Fluids.EMPTY)) {
          return false;
       }
 

@@ -31,8 +31,12 @@ import net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallbac
 //? if >= 26.1 {
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.AfterTranslucentFeatures;
-//?} else {
+//?} else if >= 1.21.10 {
 /*import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+*///?} else {
+/*import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.minecraft.world.phys.Vec3;
 *///?}
 import buildcraft.lib.client.render.laser.LaserBatch;
 import net.minecraft.client.Minecraft;
@@ -40,7 +44,7 @@ import net.minecraft.client.gui.screens.MenuScreens;
 //? if >= 26.2 {
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeStorage;
-//?} else {
+//?} else if >= 1.21.10 {
 /*import net.minecraft.client.renderer.SubmitNodeStorage;
 *///?}
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
@@ -48,7 +52,12 @@ import net.minecraft.client.renderer.entity.EntityRenderers;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 //? if < 26.1 {
 /*import buildcraft.builders.BCBuildersBlocks;
-import net.fabricmc.fabric.api.client.rendering.v1.BlockRenderLayerMap;
+*///?}
+//? if < 1.21.10 {
+/*import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
+import net.minecraft.client.renderer.rendertype.RenderType;
+*///?} else if < 26.1 {
+/*import net.fabricmc.fabric.api.client.rendering.v1.BlockRenderLayerMap;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 *///?}
 
@@ -84,8 +93,8 @@ public final class BCBuildersFabricClient {
             BCBuildersWorldRenderer.renderAllBuildersCustomGeometry(geometry);
          }
       });
-      *///?} else {
-      /*// 1.21.x: render in END_MAIN; WorldRenderContext.commandQueue() is the SubmitNodeCollector.
+      *///?} else if >= 1.21.10 {
+      /*// 1.21.10+: render in END_MAIN; WorldRenderContext.commandQueue() is the SubmitNodeCollector.
       WorldRenderEvents.END_MAIN.register(context -> {
          RenderLevelStageEvent.AfterTranslucentBlocks stage = new RenderLevelStageEvent.AfterTranslucentBlocks(context.matrices(), context.worldState());
          BCBuildersWorldRenderer.renderAllQuarries(stage);
@@ -93,6 +102,19 @@ public final class BCBuildersFabricClient {
          BCBuildersWorldRenderer.renderAllArchitectTables(stage);
          BCBuildersWorldRenderer.renderAllBuilders(stage);
          SubmitCustomGeometryEvent geometry = new SubmitCustomGeometryEvent(context.matrices(), context.worldState(), context.commandQueue());
+         BCBuildersWorldRenderer.renderAllFillersCustomGeometry(geometry);
+         BCBuildersWorldRenderer.renderAllBuildersCustomGeometry(geometry);
+      });
+      *///?} else {
+      /*// 1.21.1 has no deferred submit pipeline or level render-state; draw immediately in AFTER_TRANSLUCENT.
+      WorldRenderEvents.AFTER_TRANSLUCENT.register(context -> {
+         Vec3 cameraPos = context.camera().getPosition();
+         RenderLevelStageEvent.AfterTranslucentBlocks stage = new RenderLevelStageEvent.AfterTranslucentBlocks(context.matrixStack(), cameraPos);
+         BCBuildersWorldRenderer.renderAllQuarries(stage);
+         BCBuildersWorldRenderer.renderAllFillers(stage);
+         BCBuildersWorldRenderer.renderAllArchitectTables(stage);
+         BCBuildersWorldRenderer.renderAllBuilders(stage);
+         SubmitCustomGeometryEvent geometry = new SubmitCustomGeometryEvent(context.matrixStack(), cameraPos, context.consumers());
          BCBuildersWorldRenderer.renderAllFillersCustomGeometry(geometry);
          BCBuildersWorldRenderer.renderAllBuildersCustomGeometry(geometry);
       });
@@ -106,6 +128,7 @@ public final class BCBuildersFabricClient {
       MenuScreens.register(BCBuildersMenuTypes.FILLER_PLANNER, GuiFillerPlanner::new);
       // Keeps the invisible collision rig unculled: its section-split hitboxes can be small enough for frustum
       // culling to hide, but collision is server-side and unaffected either way.
+      //? if >= 1.21.10 {
       EntityRenderers.register(BCBuildersEntities.QUARRY_RIG, context -> new NoopRenderer<EntityQuarryRig>(context) {
          @Override
          protected boolean affectedByCulling(EntityQuarryRig entity) {
@@ -113,6 +136,10 @@ public final class BCBuildersFabricClient {
          }
       });
       FabricModelModifyHooks.register(event -> BlueprintPipRenderer.onModelBake());
+      //?} else {
+      /*// Vanilla EntityRenderers.register is private on 1.21.1; 1.21.1 has no blueprint PiP renderer to rebake.
+      EntityRendererRegistry.register(BCBuildersEntities.QUARRY_RIG, NoopRenderer::new);
+      *///?}
       BlockEntityRenderers.register(BCBuildersBlockEntities.QUARRY, RenderQuarry::new);
       BlockEntityRenderers.register(BCBuildersBlockEntities.ARCHITECT, RenderArchitectTable::new);
       BlockEntityRenderers.register(BCBuildersBlockEntities.FILLER, RenderFiller::new);
@@ -128,7 +155,10 @@ public final class BCBuildersFabricClient {
       BCTooltips.addTooltip(BCBuildersItems.QUARRY, "tip.block.quarry");
       // Model JSON "render_type" is ignored here; register the cutout layer explicitly so the frame lattice
       // and builder slots stay translucent instead of falling back to SOLID.
-      //? if < 26.1 {
+      //? if < 1.21.10 {
+      /*BlockRenderLayerMap.INSTANCE.putBlock(BCBuildersBlocks.FRAME, RenderType.cutout());
+      BlockRenderLayerMap.INSTANCE.putBlock(BCBuildersBlocks.BUILDER, RenderType.cutout());
+      *///?} else if < 26.1 {
       /*BlockRenderLayerMap.putBlock(BCBuildersBlocks.FRAME, ChunkSectionLayer.CUTOUT);
       BlockRenderLayerMap.putBlock(BCBuildersBlocks.BUILDER, ChunkSectionLayer.CUTOUT);
       *///?}

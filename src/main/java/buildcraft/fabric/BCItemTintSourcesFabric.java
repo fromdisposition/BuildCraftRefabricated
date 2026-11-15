@@ -28,8 +28,17 @@ public final class BCItemTintSourcesFabric {
       // ID_MAPPER is opened by fabric-api's access widener and only read at resource reload, so no bootstrap hook is needed.
       if (!registered) {
          try {
+            //? if >= 26.4 {
+            /*net.minecraft.core.Registry.register(
+               net.minecraft.client.core.registries.BuiltInClientRegistries.ITEM_TINT_SOURCE_TYPE, FLUID_SHARD_TINT_ID, FluidShardTintSource.MAP_CODEC
+            );
+            net.minecraft.core.Registry.register(
+               net.minecraft.client.core.registries.BuiltInClientRegistries.ITEM_TINT_SOURCE_TYPE, PIPE_COLOUR_TINT_ID, PipeColourTintSource.MAP_CODEC
+            );
+            *///?} else {
             ItemTintSources.ID_MAPPER.put(FLUID_SHARD_TINT_ID, FluidShardTintSource.MAP_CODEC);
             ItemTintSources.ID_MAPPER.put(PIPE_COLOUR_TINT_ID, PipeColourTintSource.MAP_CODEC);
+            //?}
             registered = true;
          } catch (RuntimeException e) {
             LOGGER.error("Failed to register BuildCraft item tint source types", e);

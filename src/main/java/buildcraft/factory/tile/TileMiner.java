@@ -15,21 +15,15 @@ import buildcraft.factory.collision.MinerShaftCollisions;
 import buildcraft.factory.entity.EntityMinerShaft;
 import java.util.ArrayList;
 import java.util.List;
-import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import buildcraft.lib.tile.BcBlockEntity;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup.Provider;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.block.state.BlockState;
 import buildcraft.lib.nbt.BcValueIn;
 import buildcraft.lib.nbt.BcValueOut;
+import buildcraft.lib.misc.MessageUtil;
 import net.minecraft.world.phys.AABB;
 
 public abstract class TileMiner extends BcBlockEntity implements IHasWork {
@@ -76,14 +70,7 @@ public abstract class TileMiner extends BcBlockEntity implements IHasWork {
          if (syncSig != this.lastSyncSig) {
             this.lastSyncSig = syncSig;
             this.setChanged();
-            if (this.level instanceof ServerLevel level) {
-               Packet<?> packet = this.getUpdatePacket();
-               if (packet != null) {
-                  for (ServerPlayer player : PlayerLookup.tracking(level, this.getBlockPos())) {
-                     player.connection.send(packet);
-                  }
-               }
-            }
+            MessageUtil.sendUpdateToTrackingPlayers(this);
          }
       }
 
@@ -124,12 +111,12 @@ public abstract class TileMiner extends BcBlockEntity implements IHasWork {
 
    protected int getShaftLengthBlocks() {
       BlockPos end = this.getShaftEndPos();
-      if (end == null) {
-         return 0;
-      }
+      return end == null ? 0 : this.lengthDownTo(end.getY());
+   }
 
-      int length = this.worldPosition.getY() - end.getY();
-      return length > 0 ? length : 0;
+   protected int lengthDownTo(int endY) {
+      int bottom = this.level != null ? this.level.getMinY() : DimensionType.MIN_Y;
+      return Math.max(0, this.worldPosition.getY() - Math.max(endY, bottom));
    }
 
    /** Collision may extend to the dig face while the renderer stops above it. */
@@ -206,14 +193,7 @@ public abstract class TileMiner extends BcBlockEntity implements IHasWork {
       if (newLength != this.wantedLength) {
          this.wantedLength = newLength;
          this.setChanged();
-         if (this.level instanceof ServerLevel level) {
-            Packet<?> packet = this.getUpdatePacket();
-            if (packet != null) {
-               for (ServerPlayer player : PlayerLookup.tracking(level, this.getBlockPos())) {
-                  player.connection.send(packet);
-               }
-            }
-         }
+         MessageUtil.sendUpdateToTrackingPlayers(this);
       }
 
       this.updateShaftCollision();
@@ -225,9 +205,7 @@ public abstract class TileMiner extends BcBlockEntity implements IHasWork {
    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
       this.registeredCollisionLength = -1;
       this.discardShaftRigs();
-      //? if >= 1.21.10 {
       super.preRemoveSideEffects(pos, state);
-      //?}
    }
 
    @Nullable
@@ -267,17 +245,6 @@ public abstract class TileMiner extends BcBlockEntity implements IHasWork {
 
    public MjBattery getBattery() {
       return this.battery;
-   }
-
-
-   @Override
-   public CompoundTag getUpdateTag(Provider registries) {
-      return this.saveCustomOnly(registries);
-   }
-
-   @Override
-   public Packet<ClientGamePacketListener> getUpdatePacket() {
-      return ClientboundBlockEntityDataPacket.create(this);
    }
 
    @Override

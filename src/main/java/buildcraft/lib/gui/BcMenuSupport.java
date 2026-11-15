@@ -128,20 +128,28 @@ final class BcMenuSupport {
       return false;
    }
 
-   static ItemStack quickMoveStack(AbstractContainerMenu menu, int index, StackMover mover) {
+   static ItemStack quickMoveStack(AbstractContainerMenu menu, int index, StackMover mover, int playerStart, int playerEnd) {
       ItemStack itemstack = ItemStack.EMPTY;
       Slot slot = menu.slots.get(index);
       if (slot != null && slot.hasItem()) {
          ItemStack slotStack = slot.getItem();
          itemstack = slotStack.copy();
-         int playerInvSize = 36;
-         int containerSlots = menu.slots.size() - playerInvSize;
-         if (index < containerSlots) {
-            if (!mover.move(slotStack, containerSlots, menu.slots.size(), true)) {
+         int size = menu.slots.size();
+         if (playerStart < 0 || playerEnd < playerStart || playerEnd > size) {
+            playerStart = Math.max(0, size - 36);
+            playerEnd = size;
+         }
+
+         if (index < playerStart || index >= playerEnd) {
+            if (!mover.move(slotStack, playerStart, playerEnd, true)) {
                return ItemStack.EMPTY;
             }
-         } else if (!moveItemStackToValid(menu, slotStack, 0, containerSlots)) {
-            return ItemStack.EMPTY;
+         } else {
+            boolean moved = moveItemStackToValid(menu, slotStack, 0, playerStart);
+            moved |= moveItemStackToValid(menu, slotStack, playerEnd, size);
+            if (!moved) {
+               return ItemStack.EMPTY;
+            }
          }
 
          if (slotStack.isEmpty()) {
