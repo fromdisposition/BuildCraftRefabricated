@@ -1,0 +1,86 @@
+[
+  {
+    "selectors": [
+      "minecraft:armor_stand"
+    ],
+    "capture": true,
+    "requiredExtractors": [
+      {
+        "type": "constant",
+        "items": [
+          {
+            "item": "minecraft:armor_stand"
+          }
+        ]
+      },
+      {
+        "type": "item",
+        "path": [
+          "equipment",
+          "mainhand"
+        ]
+      },
+      {
+        "type": "item",
+        "path": [
+          "equipment",
+          "offhand"
+        ]
+      },
+      {
+        "type": "item",
+        "path": [
+          "equipment",
+          "head"
+        ]
+      },
+      {
+        "type": "item",
+        "path": [
+          "equipment",
+          "chest"
+        ]
+      },
+      {
+        "type": "item",
+        "path": [
+          "equipment",
+          "legs"
+        ]
+      },
+      {
+        "type": "item",
+        "path": [
+          "equipment",
+          "feet"
+        ]
+      },
+      {
+        "type": "item",
+        "path": [
+          "equipment",
+          "body"
+        ]
+      },
+      {
+        "type": "item",
+        "path": [
+          "equipment",
+          "saddle"
+        ]
+      },
+      {
+        "type": "items_list",
+        "path": [
+          "ArmorItems"
+        ]
+      },
+      {
+        "type": "items_list",
+        "path": [
+          "HandItems"
+        ]
+      }
+    ]
+  }
+]
